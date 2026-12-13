@@ -20,7 +20,7 @@ Das **Protokoll** der Kachel zeigt Eingriffe und Rückgaben, manuelle Wechsel de
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Einspeiseoptimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Einspeiseoptimierung** anlegen.
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
-3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. Entscheidend ist die Vergütung nach allen Zu- und Abschlägen.
+3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. **Negative Einspeisevergütung auf 0 begrenzen** nur aktivieren, wenn der Vertrag pro Intervall eine Untergrenze von 0 garantiert. Dann entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen.
 4. **Gewünschte Funktionen einrichten.**
    - **PV-Abregelung** – **PV-Anlagen finden** erscheint nur, wenn im Energie Manager oder unter den GoodWe- und Hoymiles/OpenDTU-Instanzen weitere Anlagen verfügbar sind. Der Button ergänzt sie am Listenende. Einträge prüfen, Grenzwerte festlegen und die Zeilen in die gewünschte Reihenfolge ziehen. Die oberste steuerbare Anlage wird zuerst begrenzt.
    - **Wallbox-Ladepause** – Wallbox im Energie Manager auf **Automatisch** stellen, eine stündliche Solarprognose einrichten und bei Bedarf **Ladepause im Energie Manager einrichten** anklicken.

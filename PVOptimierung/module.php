@@ -60,6 +60,7 @@ class PVEinspeiseoptimierung extends IPSModule
         $this->RegisterPropertyFloat('PriceFactor', 100);
         $this->RegisterPropertyFloat('PriceFee', 0);
         $this->RegisterPropertyFloat('PriceHknRappen', 0);
+        $this->RegisterPropertyBoolean('FloorCompensationAtZero', false);
 
         $this->RegisterPropertyString('SolarForecasts', '[]');
         $this->RegisterPropertyBoolean('ForecastAutoCalibration', true);
@@ -1711,11 +1712,15 @@ class PVEinspeiseoptimierung extends IPSModule
         $hkn = $currency === 'CHF' ? max(0.0, $this->ReadPropertyFloat('PriceHknRappen')) / 100 : 0.0;
         $priceFactor = $this->ReadPropertyFloat('PriceFactor') / 100;
         $priceFee = $this->ReadPropertyFloat('PriceFee');
+        $floorAtZero = $this->ReadPropertyBoolean('FloorCompensationAtZero');
         $purchaseEnabled = $this->dynamicPurchaseTariff();
         $purchaseAdder = $this->purchasePriceProperty('PurchasePriceAdder');
         foreach ($market['rows'] ?? [] as $row) {
             $base = $rate !== null ? $row['value'] / 1000 * $rate * $priceFactor - $priceFee : null;
             $converted = $base === null ? null : $base + $hkn;
+            if ($floorAtZero && $converted !== null) {
+                $converted = max(0.0, $converted);
+            }
             $purchase = $purchaseEnabled && $rate !== null && is_finite($purchaseAdder)
                 ? $row['value'] / 1000 * $rate + $purchaseAdder : null;
             if ($row['start'] <= $now && $now < $row['end']) {

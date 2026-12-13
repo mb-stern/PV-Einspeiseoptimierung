@@ -87,6 +87,8 @@
                         {"type": "NumberSpinner", "name": "PriceHknRappen", "caption": "HKN-Zuschlag für eingespeisten Solarstrom", "digits": 3, "suffix": " Rp./kWh", "minimum": 0}
                     ]
                 },
+                {"type": "CheckBox", "name": "FloorCompensationAtZero", "caption": "Negative Einspeisevergütung auf 0 begrenzen"},
+                {"type": "Label", "caption": "Nur aktivieren, wenn dein Vertrag für jedes Intervall mindestens 0 garantiert. Damit entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen."},
                 {
                     "type": "ExpansionPanel",
                     "caption": "Optional · Push-Hinweise",

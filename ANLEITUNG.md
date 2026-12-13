@@ -14,6 +14,12 @@
 
 **Übernehmen** aktualisiert mit der gespeicherten Konfiguration direkt die Kachel und die Ausgabevariablen. Für Prognoseabrufe gelten weiterhin die eingestellten Intervalle und Abrufzeiten.
 
+## Untergrenze für die Einspeisevergütung
+
+Die Option **Negative Einspeisevergütung auf 0 begrenzen** ist standardmässig aus. Aktiviere sie nur, wenn der Vertrag die Vergütung nach allen Zu- und Abschlägen in jedem einzelnen Intervall auf mindestens 0 begrenzt. Eine quartalsweise Minimalvergütung allein reicht dafür nicht aus.
+
+Bei aktiver Option zeigen Preisübersicht und Vergütungsvariable für negative Ergebnisse 0 an. Damit gibt es für die PV-Abregelung und die Wallbox-Ladepause keine Minuspreisfenster mehr. Börsenpreis und Bezugstarif bleiben unverändert. Fehlende Preisdaten bleiben unbekannt.
+
 ## Daten aus dem Energie Manager
 
 Der Energie Manager liefert Marktdaten, Netzwerte im relativen Modus, Verbraucher und Wallboxdaten. Für zugeordnete PV-Anlagen nutzt das Modul die Gerätevariablen für Messung und Abregelung. Die Messwerte des Speichers kommen aus dem Energie Manager. Im Energie Manager zugeordnete PV-Messwerte dienen als Grundlage, bis eigene PV-Anlagen im Modul ausgewählt sind.
