@@ -22,7 +22,7 @@ Damit ergänzt der PV-Optimierer den Symcon Energie Manager um die Planung und R
 4. **Gewünschte Funktionen einrichten.**
    - **PV-Abregelung** – Anlagen übernehmen, Grenzwerte festlegen und die Zeilen in die gewünschte Reihenfolge ziehen. Die oberste steuerbare Anlage wird zuerst begrenzt. GoodWe und Hoymiles/OpenDTU werden automatisch erkannt.
    - **Wallbox-Ladepause** – Wallbox im Energie Manager auf **Automatisch** stellen, eine stündliche Solarprognose einrichten und bei Bedarf **Ladepause im Energie Manager einrichten** anklicken.
-5. **Prüfen und einschalten.** Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Fehlen Aufzeichnungen für Verläufe, Prognosevergleich oder Ladeprofile, erscheint **Fehlende Archivaufzeichnungen aktivieren**. Die Liste prüfen und bestätigen. Speichern und Updates ändern keine Aufzeichnungen. Die gewünschten Automatiken in der Kachel einschalten. Das **Protokoll** zeigt Eingriffe und Rückgaben.
+5. **Prüfen und einschalten.** Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Fehlen eigene Aufzeichnungen, erscheint **Eigene Modulvariablen aufzeichnen**. Die Liste prüfen und bestätigen. Fehlende externe Aufzeichnungen nennt die Prüfung mit Name und ID. Diese bei Bedarf direkt im Symcon-Archiv aktivieren. Die gewünschten Automatiken in der Kachel einschalten.
 
 Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Energie Manager und Netzanschluss → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
 

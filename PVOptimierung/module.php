@@ -338,7 +338,7 @@ class PVOptimierung extends IPSModule
         $issues = $this->configurationIssues($energy, $state['exchange'] ?? []);
         $report = $this->archiveReport($energy);
         $this->showArchiveAction($report);
-        if ($issues === [] && $report['missing'] === [] && $report['errors'] === []) {
+        if ($issues === [] && $report['missing'] === [] && $report['external'] === [] && $report['errors'] === []) {
             $issues[] = 'Die gespeicherte Konfiguration ist vollständig.';
         }
         return trim(implode("\n", $issues) . "\n\n" . $report['message']);
@@ -357,20 +357,21 @@ class PVOptimierung extends IPSModule
         $archive = ArchiveHistory::instance();
         if ($archive <= 0) {
             $message = 'Symcon-Archiv · Keine Archive-Control-Instanz verfügbar.';
-            return ['archive' => 0, 'missing' => [], 'errors' => [$message], 'message' => $message];
+            return ['archive' => 0, 'missing' => [], 'external' => [], 'errors' => [$message], 'message' => $message];
         }
         $wallbox = $this->selectedWallbox($energy);
         $sources = [...array_keys($this->configuredForecastMeters($energy)), ...$this->historyIds($energy, $wallbox),
             $wallbox['energyVariable'] ?? 0];
         $outputs = $this->archivedOutputIds();
-        $missing = $errors = [];
+        $missing = $external = $errors = [];
         $active = 0;
         foreach (array_unique([...$outputs, ...$sources]) as $id) {
             if ($id <= 0 || !IPS_VariableExists($id)) {
                 continue;
             }
             try {
-                if (!in_array($id, $outputs, true)) {
+                $own = in_array($id, $outputs, true);
+                if (!$own) {
                     $types = $id === ($wallbox['plugVariable'] ?? 0) ? [0, 1, 2] : [1, 2];
                     if (IPS_GetParent($id) === $this->InstanceID || !in_array(IPS_GetVariable($id)['VariableType'], $types, true)) {
                         continue;
@@ -378,20 +379,26 @@ class PVOptimierung extends IPSModule
                 }
                 if (AC_GetLoggingStatus($archive, $id)) {
                     ++$active;
+                } elseif ($own) {
+                    $missing[$id] = IPS_GetName($id) . ' (#' . $id . ')';
                 } else {
-                    $missing[$id] = IPS_GetName(IPS_GetParent($id)) . ' · ' . IPS_GetName($id) . ' (#' . $id . ')';
+                    $external[$id] = IPS_GetName(IPS_GetParent($id)) . ' · ' . IPS_GetName($id) . ' (#' . $id . ')';
                 }
             } catch (Throwable) {
                 $errors[] = 'Archivstatus für #' . $id . ' konnte nicht gelesen werden.';
             }
         }
         ksort($missing);
-        $message = sprintf('Symcon-Archiv · %d von %d Aufzeichnungen aktiv.', $active, $active + count($missing) + count($errors));
+        $message = sprintf('Symcon-Archiv · %d von %d Aufzeichnungen aktiv.', $active, $active + count($missing) + count($external) + count($errors));
         if ($missing !== []) {
-            $message .= "\nAufzeichnung fehlt bei\n• " . implode("\n• ", $missing)
-                . "\n\nFür vollständige Verläufe und Auswertungen «Fehlende Archivaufzeichnungen aktivieren» wählen.";
+            $message .= "\n\nPV-Optimierung · Fehlende Aufzeichnungen\n• " . implode("\n• ", $missing)
+                . "\nZum Aktivieren «Eigene Modulvariablen aufzeichnen» wählen.";
         }
-        return compact('archive', 'missing', 'errors') + ['message' => implode("\n", [$message, ...$errors])];
+        if ($external !== []) {
+            $message .= "\n\nExterne Quellen · Fehlende Aufzeichnungen\n• " . implode("\n• ", $external)
+                . "\nBitte die Aufzeichnung für diese Variablen direkt im Symcon-Archiv aktivieren.";
+        }
+        return compact('archive', 'missing', 'external', 'errors') + ['message' => implode("\n", [$message, ...$errors])];
     }
 
     private function showArchiveAction(array $report): void
@@ -400,7 +407,7 @@ class PVOptimierung extends IPSModule
         $this->SetBuffer('ArchiveSelection', $missing === [] ? '' : json_encode([$report['archive'], array_keys($missing)], JSON_THROW_ON_ERROR));
         if ($missing !== []) {
             $this->UpdateFormField('EnableArchiveButton', 'confirm',
-                "Diese Variablen ab jetzt im Symcon-Archiv aufzeichnen? Bestehende Aufzeichnungen bleiben unverändert.\n• "
+                "Diese Variablen der PV-Optimierung ab jetzt aufzeichnen? Externe Quellen und bestehende Aufzeichnungen bleiben unverändert.\n• "
                 . implode("\n• ", $missing));
         }
         $this->UpdateFormField('EnableArchiveButton', 'visible', $missing !== []);
@@ -418,15 +425,13 @@ class PVOptimierung extends IPSModule
         $this->SetBuffer('ArchiveSelection', '');
         foreach (array_keys($report['missing']) as $id) {
             try {
-                if (!AC_GetLoggingStatus($archive, $id)) {
+                if (IPS_GetParent($id) === $this->InstanceID && !AC_GetLoggingStatus($archive, $id)) {
                     AC_SetLoggingStatus($archive, $id, true);
                 }
             } catch (Throwable $error) {
                 $this->SendDebug('Archiv #' . $id, $error->getMessage(), 0);
             }
         }
-        $this->SetBuffer('ArchiveCharts', '');
-        $this->SetBuffer('VehicleLearning', '');
         $result = $this->archiveReport($this->energy());
         $this->showArchiveAction($result);
         return $result['message'];

@@ -27,7 +27,7 @@ Der Energie Manager liefert Marktdaten, Netzwerte im relativen Modus, Verbrauche
 **Archivaufzeichnungen prüfen und aktivieren**
 
 1. Die gewünschte Zuordnung speichern und **Konfiguration prüfen** anklicken. Die Prüfung liest den Archivstatus und nennt fehlende Aufzeichnungen mit Namen und Objekt-ID.
-2. Nur bei Bedarf erscheint **Fehlende Archivaufzeichnungen aktivieren**. Ein Klick zeigt die Liste. Erst **Ja** startet die Aufzeichnung der aufgeführten Variablen. Wer nur einzelne Werte möchte, kann diese direkt im Symcon-Archiv aktivieren und erneut prüfen.
+2. **Eigene Modulvariablen aufzeichnen** erscheint nur, wenn Aufzeichnungen der PV-Optimierung fehlen. Der Button zeigt die betroffenen Modulvariablen. Erst **Ja** startet deren Aufzeichnung. Fehlende externe Aufzeichnungen stehen separat mit Name und ID im Prüfbericht. Diese bei Bedarf direkt im Symcon-Archiv aktivieren und erneut prüfen.
 3. Das Modul prüft das Ergebnis und meldet, was noch fehlt. Die Aufzeichnung erfasst künftige Werte. Bestehende Daten bleiben erhalten. Speichern, Aktualisieren und ein Wechsel der Quelle ändern keine Aufzeichnungen. Alte Quellen können bei Bedarf direkt im Archiv deaktiviert werden.
 
 Je nach Einrichtung umfasst die Prüfung die Leistung der PV-Anlagen, Netzbezug und Einspeisung, Ladestand der Speicher sowie Ladeleistung, Fahrzeug-SoC, Steckerstatus und Energiezähler der gewählten Wallbox. Hinzu kommen PV-Gesamtleistung, Börsenpreis, Vergütung, Preisverfügbarkeit und die drei Tagesprognosen der PV-Optimierung.
