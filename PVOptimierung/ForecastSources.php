@@ -22,6 +22,24 @@ final class ForecastSources
         return is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
     }
 
+    public static function groupRows(array $rows): array
+    {
+        // Legacy unnamed sources each forecast the whole installation.
+        $whole = 0;
+        foreach ($rows as &$row) {
+            $area = trim((string) ($row['Area'] ?? ''));
+            if (!isset($row['Group'])) {
+                $row['Group'] = $area === '' || strcasecmp($area, 'Gesamtanlage') === 0 ? ++$whole : 1;
+            }
+            $row['SpreadDaylight'] ??= (bool) ($row['FetchDaylight'] ?? false) && (int) ($row['FetchInterval'] ?? 0) === 0;
+            if (($row['Provider'] ?? '') === 'solcast' && ($row['ActivateWithGroups'] ?? false) === true) {
+                $row['Enabled'] = true;
+                unset($row['ActivateWithGroups']);
+            }
+        }
+        return $rows;
+    }
+
     public static function symconLocation(bool $includeInstance = false): ?array
     {
         foreach (IPS_GetInstanceListByModuleID(self::LOCATION_CONTROL) as $instance) {
@@ -77,8 +95,13 @@ final class ForecastSources
         $input = $provider === 'meteoblue' ? [$parameters, $field, $unit, $zone->getName()] : $site;
         $from = self::clockMinute($row['FetchFrom'] ?? '00:00');
         $until = self::clockMinute($row['FetchUntil'] ?? '00:00');
+        $interval = max(0, min(1440, (int) ($row['FetchInterval'] ?? 0)));
+        if (($row['FetchDaylight'] ?? false) && isset($row['SpreadDaylight'])) {
+            $interval = $row['SpreadDaylight'] ? 0 : ($interval ?: 120);
+        }
         return [
             'provider' => $provider, 'label' => $name !== '' ? $name : (self::PROVIDERS[$provider] ?? 'Solarprognose'),
+            'group' => max(1, (int) ($row['Group'] ?? 1)),
             'area' => strcasecmp($area, 'Gesamtanlage') === 0 ? '' : $area,
             'hourly' => $provider === 'meteoblue' && ($row['MeteoblueResolution'] ?? 'day') === 'hour',
             'token' => $token, 'site' => $site, 'field' => $field, 'unit' => $unit, 'parameters' => $parameters,
@@ -91,7 +114,7 @@ final class ForecastSources
             'locationSource' => $locationSource,
             'daylight' => (bool) ($row['FetchDaylight'] ?? false),
             'schedule' => $from !== null && $until !== null ? ['from' => $from, 'until' => $until] : null,
-            'interval' => max(0, min(1440, (int) ($row['FetchInterval'] ?? 0))),
+            'interval' => $interval,
         ];
     }
 
@@ -118,12 +141,13 @@ final class ForecastSources
         if ($source['interval'] > 0) {
             return $source['interval'] * 60;
         }
+        $rounds = max(1, intdiv($source['limit'], $source['accountSize'] ?? 1));
         if ($daylight !== null) {
-            return max(60, (int) ceil(($daylight['end'] - $daylight['start']) / $source['limit']));
+            return max(60, (int) ceil(($daylight['end'] - $daylight['start']) / $rounds));
         }
         ['from' => $from, 'until' => $until] = $source['schedule'];
         $minutes = ($until - $from + 1440) % 1440 ?: 1440;
-        return max(60, (int) ceil($minutes * 60 / $source['limit']));
+        return max(60, (int) ceil($minutes * 60 / $rounds));
     }
 
     public static function daylightWindow(DateTimeImmutable $day, ?array $location): ?array

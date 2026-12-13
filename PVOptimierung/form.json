@@ -170,13 +170,8 @@
                         "add": "",
                         "save": true
                     },
-                    {
-                        "name": "Area",
-                        "caption": "Teilanlage",
-                        "width": "140px",
-                        "add": "",
-                        "save": true
-                    },
+                    {"name": "Area", "visible": false, "add": "", "save": true},
+                    {"name": "Group", "caption": "Prognosegruppe", "width": "150px", "add": 1, "save": true},
                     {
                         "name": "AutoCalibration",
                         "caption": "Prognosekorrektur",
@@ -217,13 +212,14 @@
                     {
                         "name": "Limit",
                         "visible": false,
-                        "add": 4,
+                        "add": 10,
                         "save": true
                     },
                     {"name": "FetchFrom", "visible": false, "add": "00:00", "save": true},
                     {"name": "FetchUntil", "visible": false, "add": "00:00", "save": true},
-                    {"name": "FetchDaylight", "visible": false, "add": false, "save": true},
-                    {"name": "FetchInterval", "visible": false, "add": 0, "save": true},
+                    {"name": "FetchDaylight", "visible": false, "add": true, "save": true},
+                    {"name": "SpreadDaylight", "visible": false, "add": true, "save": true},
+                    {"name": "FetchInterval", "visible": false, "add": 120, "save": true},
                     {"name": "MeteoblueResolution", "visible": false, "add": "day", "save": true},
                     {
                         "name": "Site",
@@ -304,11 +300,8 @@
                         "name": "Name",
                         "caption": "Bezeichnung (optional)"
                     },
-                    {
-                        "type": "ValidationTextBox",
-                        "name": "Area",
-                        "caption": "Teilanlage (leer = Gesamtanlage)"
-                    },
+                    {"type": "NumberSpinner", "name": "Group", "caption": "Prognosegruppe", "minimum": 1},
+                    {"type": "Label", "caption": "Teilanlagen derselben Gruppe werden addiert. Aus vollständigen Gruppen wird der Mittelwert gebildet."},
                     {
                         "type": "Select",
                         "name": "Provider",
@@ -347,7 +340,11 @@
                         "type": "CheckBox",
                         "name": "FetchDaylight",
                         "caption": "Nur von Sonnenaufgang bis Sonnenuntergang",
-                        "onChange": "PVOPT_UpdateForecastScheduleFields($id, (bool) $FetchDaylight);"
+                        "onChange": "PVOPT_UpdateForecastScheduleFields($id, (bool) $FetchDaylight, (bool) $SpreadDaylight);"
+                    },
+                    {
+                        "type": "CheckBox", "name": "SpreadDaylight", "caption": "Abrufe gleichmässig über den Sonnentag verteilen",
+                        "onChange": "PVOPT_UpdateForecastScheduleFields($id, (bool) $FetchDaylight, (bool) $SpreadDaylight);"
                     },
                     {
                         "type": "RowLayout",
@@ -360,7 +357,7 @@
                     {
                         "type": "NumberSpinner",
                         "name": "FetchInterval",
-                        "caption": "Abrufintervall (0 = nach Tageslimit verteilen)",
+                        "caption": "Intervall (0 = tagsüber 120 min, sonst nach Tageslimit)",
                         "digits": 0,
                         "minimum": 0,
                         "maximum": 1440,
@@ -374,7 +371,7 @@
                     {
                         "type": "Label",
                         "name": "SolcastResourceHelp",
-                        "caption": "Im Solcast Toolkit findest du die Resource ID in den Anlagendetails und den API-Schlüssel im Kontomenü.",
+                        "caption": "Solcast gratis erlaubt insgesamt bis zu 10 Anfragen pro Tag. Zwei Anlagen teilen sich das Limit und ermöglichen bis zu 5 gemeinsame Abrufe. Im Solcast Toolkit findest du die Resource ID in den Anlagendetails und den API-Schlüssel im Kontomenü.",
                         "width": "100%"
                     },
                     {

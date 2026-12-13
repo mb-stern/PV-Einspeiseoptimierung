@@ -36,6 +36,7 @@ Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, 
 
 ## Optionale Funktionen
 
+- **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.
 - **Wallbox-Ladepause** – Im Energie Manager unter **Wallboxen** die gewünschte Wallbox bearbeiten. In der obersten **UND**-Gruppe **Wallbox-Ladepause = Aus** aus der PV-Einspeiseoptimierung ergänzen. Steckerbedingung beibehalten und **Übernehmen** klicken. Die Wallbox auf **Automatisch** stellen und eine stündliche Solarprognose einrichten.
 - **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Prognosekorrektur**, **§9-Vorgabe**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle vier angehakt. Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
 
@@ -43,7 +44,7 @@ Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Kachel, 
 
 Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Datenquelle Energie Manager → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
 
-**Haus ohne Wallbox** zeigt unter **Netzanschluss** den aktuellen Hausverbrauch in kW. Das Modul addiert PV-Leistung, Netzbezug und Speicherentladung und zieht Einspeisung, Speicherladung und die Ladeleistung aller Wallboxen ab. Fehlen Messwerte, erscheint ein Strich. Dafür ist keine zusätzliche Aufzeichnung erforderlich.
+Der Netzverlauf zeigt die letzten sechs Stunden. **Haus ohne Wallbox** zeigt unter **Netzanschluss** den aktuellen Hausverbrauch in kW. Das Modul addiert PV-Leistung, Netzbezug und Speicherentladung und zieht Einspeisung, Speicherladung und die Ladeleistung aller Wallboxen ab. Fehlen Messwerte, erscheint ein Strich. Dafür ist keine zusätzliche Aufzeichnung erforderlich.
 
 Die Wallbox-Kachel lernt auch aus Teil- und Überschussladungen. Ab fünf Prozentpunkten gibt es eine erste Schätzung, ab zehn zählt die Ladung für das [Ladeprofil](ANLEITUNG.md#wie-die-wallbox-ladeprofile-lernt).
 
