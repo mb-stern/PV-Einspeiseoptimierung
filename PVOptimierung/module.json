@@ -1,10 +1,9 @@
 {
     "id": "{43482D0B-7E34-49A4-BDDF-560F5803E44A}",
-    "name": "PVOptimierung",
+    "name": "PV-Einspeiseoptimierung",
     "type": 3,
     "vendor": "",
     "aliases": [
-        "PV-Einspeiseoptimierung"
     ],
     "url": "https://github.com/mb-stern/PV-Einspeiseoptimierung",
     "parentRequirements": [],
