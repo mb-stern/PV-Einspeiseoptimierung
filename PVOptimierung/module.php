@@ -199,18 +199,22 @@ class PVEinspeiseoptimierung extends IPSModule
         if ($legacy > 0 && !isset($config['PeakPushVisualizations'])) {
             $config['PeakPushVisualizations'] = json_encode([['Instance' => $legacy, 'Enabled' => true]], JSON_THROW_ON_ERROR);
         }
-        // Carry the former master switch into existing rows only.
-        if (!($config['ForecastPushEnabled'] ?? true)) {
-            $targets = json_decode($config['PeakPushVisualizations'] ?? '[]', true);
-            if (is_array($targets) && $targets !== []) {
-                foreach ($targets as &$target) {
-                    if (is_array($target)) {
-                        $target['Enabled'] = false;
-                    }
+        $targets = json_decode($config['PeakPushVisualizations'] ?? '[]', true);
+        if (is_array($targets)) {
+            $updated = $targets;
+            foreach ($targets as $index => $target) {
+                if (!is_array($target)) {
+                    continue;
                 }
-                unset($target);
-                $config['PeakPushVisualizations'] = json_encode($targets, JSON_THROW_ON_ERROR);
+                $enabled = (bool) ($target['Enabled'] ?? true) && ($config['ForecastPushEnabled'] ?? true);
+                $updated[$index]['Enabled'] = $enabled;
+                $updated[$index] += ['PV' => $enabled, 'Wallbox' => $enabled, 'Faults' => $enabled];
             }
+            if ($updated !== $targets) {
+                $config['PeakPushVisualizations'] = json_encode($updated, JSON_THROW_ON_ERROR);
+            }
+        }
+        if (!($config['ForecastPushEnabled'] ?? true)) {
             unset($state['forecastPush']);
         }
         unset($config['ForecastPushEnabled']);
@@ -497,9 +501,9 @@ class PVEinspeiseoptimierung extends IPSModule
             $issues[] = $this->exchangeMessage($exchange, $currency);
         }
 
-        foreach ($this->forecastPushTargets() as $target) {
-            if (!$this->forecastVisualizationAvailable($target)) {
-                $issues[] = 'Unter Einspeisevergütung → Push-Hinweise die Kachel-Visualisierung #' . $target . ' für Prognosekorrekturen prüfen.';
+        foreach ($this->pushTargets() as $target) {
+            if (!$this->pushVisualizationAvailable($target)) {
+                $issues[] = 'Unter «Push-Benachrichtigungen» die Kachel-Visualisierung #' . $target . ' prüfen.';
             }
         }
         $plants = PlantBindings::resolve(json_encode($this->plantSettings($energy), JSON_THROW_ON_ERROR), $this->InstanceID);
@@ -1837,6 +1841,15 @@ class PVEinspeiseoptimierung extends IPSModule
         $gridSamples = ArchiveHistory::points($energy['gridMeters'], $series);
         $storedJournal = $this->ReadAttributeString('ControlJournal');
         $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], $now);
+        $before = $journal->data()['sequence'];
+        if (!isset($state['notificationState'])) {
+            // Establish a baseline before the first control cycle after an update.
+            $state['notificationState'] = [
+                'pv' => $manualPV === null && $this->pvCurtailmentApplied(json_decode($this->ReadAttributeString('PVControlOwnership'), true) ?? []),
+                'paused' => $this->GetValue('WallboxChargePause') === true,
+                'initial' => true,
+            ];
+        }
         $journalContext = ['currency' => $currency, 'price' => $compensation, 'import' => $energy['import'], 'export' => $energy['export']];
         if (array_column($mixedForecast, 'value') !== [null, null, null]) {
             $comparison = $forecast['directCorrection'] ? ($requestCalibration['comparison'] ?? []) : $calibration;
@@ -1905,9 +1918,11 @@ class PVEinspeiseoptimierung extends IPSModule
             $selfConsumption && $power !== null && $power * 1000 > $energy['export']);
         $this->updateControlJournal($state, $energy, $journal, $storedJournal);
         $currentNegativeWindow = $negativeWindows[0] ?? null;
-        $pvCurtailmentUntil = $manualPV === null && $pvDecision === false && $this->automaticControlEnabled()
+        $pvApplied = $manualPV === null && $pvDecision === false && $this->automaticControlEnabled()
+            && $this->pvCurtailmentApplied($ownedPV);
+        $pvCurtailmentUntil = $pvApplied
             && $currentNegativeWindow !== null && $currentNegativeWindow['start'] <= $now
-            && $this->pvCurtailmentApplied($ownedPV) ? $currentNegativeWindow['end'] : null;
+            ? $currentNegativeWindow['end'] : null;
         foreach ($plants as $index => $plant) {
             $plantReadings[] = [
                 'name' => $plant['name'],
@@ -1986,6 +2001,11 @@ class PVEinspeiseoptimierung extends IPSModule
             'marketError' => $market['error'] ?? ($rate !== null ? '' : $this->exchangeMessage($exchange, $currency)),
             'forecastError' => $forecast['error'] ?? '',
         ]);
+        $this->notifyControlChanges($state, $now, $pvApplied, $ownedPV !== [], $wallboxPause,
+            $journal->data(), $before, [
+                'Preisdaten' => $this->ReadPropertyInteger('EnergyManagerInstance') > 0 ? $compensation === null : null,
+                'Solarprognose' => $forecast['hasSources'] ? $mixedForecast[0]['value'] === null : null,
+            ]);
     }
 
     private function publishPurchasePrices(bool $enabled, array $prices): void
@@ -2037,7 +2057,7 @@ class PVEinspeiseoptimierung extends IPSModule
             'action' => $change, 'reason' => $details], [], true, false);
         $oldPercent = (float) ($previous['percent'] ?? 0);
         $newPercent = (float) ($correction['percent'] ?? 0);
-        $targets = $this->forecastPushTargets();
+        $targets = $this->pushTargets('Enabled');
         if ($targets !== []
             && ($oldPercent !== $newPercent || ($newPercent !== 0.0 && ($previous['efficiency'] ?? null) != ($correction['efficiency'] ?? null)))) {
             $state['forecastPush'] = [
@@ -2519,19 +2539,90 @@ class PVEinspeiseoptimierung extends IPSModule
         return isset($purchase['total']) ? $purchase + ['split' => $tariff['split']] : null;
     }
 
-    private function forecastPushTargets(): array
+    private function notifyControlChanges(array &$state, int $now, bool $applied, bool $owned, ?array $pause,
+        array $journal, int $before, array $missing): void
+    {
+        $previous = $state['notificationState'] ?? [];
+        // Keep an intervention open during setpoint changes and until handback is complete.
+        $pv = $applied || ($owned && !empty($previous['pv']));
+        if ($pv !== ($previous['pv'] ?? false)) {
+            $this->pushChange('PV', $pv ? 'PV-Abregelung gestartet' : 'PV-Abregelung beendet',
+                $pv ? 'Negative Einspeisevergütung bei verbleibendem Überschuss.' : 'Die PV-Einspeiseoptimierung begrenzt die Anlagen nicht mehr.');
+        }
+        $paused = $pause !== null;
+        if ($paused !== ($previous['paused'] ?? false)) {
+            $this->pushChange('Wallbox', $paused ? 'Ladepause gestartet' : 'Ladepause beendet',
+                $paused ? $pause['device'] . ' · Geplant bis ' . date('d.m. H:i', $pause['start']) . ' Uhr.'
+                    : 'Der Energie Manager entscheidet wieder über die Ladung.');
+        }
+
+        $faults = [];
+        foreach ($journal['latest'] as $key => $id) {
+            if (!str_starts_with($key, 'pv:')) {
+                continue;
+            }
+            $event = $journal['events'][$id];
+            $failed = in_array($event['status'], ['rejected', 'unconfirmed'], true);
+            // Retries are part of the same incident until a command is confirmed.
+            if (!$failed && ($event['status'] !== 'sent' || empty($previous['faults'][$key]))) {
+                continue;
+            }
+            $faults[$key] = true;
+            if (empty($previous['faults'][$key]) && ($id > $before || empty($previous['initial']))) {
+                $this->pushChange('Faults', $event['status'] === 'rejected' ? 'PV-Befehl abgelehnt' : 'PV-Rückmeldung fehlt',
+                    $event['device'] . ' · ' . $event['action']);
+            }
+        }
+
+        $since = [];
+        foreach ($missing as $name => $unavailable) {
+            if ($unavailable === null) {
+                continue;
+            }
+            if ($unavailable) {
+                $since[$name] = $previous['since'][$name] ?? $now;
+                if ($now - $since[$name] >= 900) {
+                    $faults[$name] = true;
+                    if (empty($previous['faults'][$name])) {
+                        $this->pushChange('Faults', 'Daten fehlen', $name . ' · Seit mindestens 15 Minuten kein aktueller Wert.');
+                    }
+                }
+            } elseif (!empty($previous['faults'][$name])) {
+                $this->pushChange('Faults', 'Daten wieder verfügbar', $name . ' · Aktueller Wert vorhanden.');
+            }
+        }
+        $state['notificationState'] = compact('pv', 'paused', 'faults', 'since');
+    }
+
+    private function pushChange(string $topic, string $title, string $message): void
+    {
+        foreach ($this->pushTargets($topic) as $target) {
+            try {
+                if ($this->pushVisualizationAvailable($target)) {
+                    if (@VISU_PostNotification($target, $title, $message, 'Info', $this->InstanceID) === false) {
+                        $this->SendDebug('Push #' . $target, 'Versand fehlgeschlagen · ' . $title, 0);
+                    }
+                }
+            } catch (Throwable $error) {
+                $this->SendDebug('Push #' . $target, $error->getMessage(), 0);
+            }
+        }
+    }
+
+    private function pushTargets(?string $topic = null): array
     {
         $rows = json_decode($this->ReadPropertyString('PeakPushVisualizations'), true);
         $targets = [];
         foreach (is_array($rows) ? $rows : [] as $row) {
-            if ($row['Enabled'] ?? false) {
+            if ($topic === null ? !empty($row['Enabled']) || !empty($row['PV']) || !empty($row['Wallbox']) || !empty($row['Faults'])
+                : !empty($row[$topic])) {
                 $targets[(int) ($row['Instance'] ?? 0)] = true;
             }
         }
         return array_keys($targets);
     }
 
-    private function forecastVisualizationAvailable(int $id): bool
+    private function pushVisualizationAvailable(int $id): bool
     {
         return $id > 0 && IPS_InstanceExists($id) && function_exists('VISU_PostNotification')
             && IPS_GetInstance($id)['ModuleInfo']['ModuleID'] === self::TILE_VISUALIZATION;
@@ -2544,9 +2635,9 @@ class PVEinspeiseoptimierung extends IPSModule
             unset($state['forecastPush']);
             return;
         }
-        $attempts = array_intersect_key($notice['attempts'], array_fill_keys($this->forecastPushTargets(), true));
+        $attempts = array_intersect_key($notice['attempts'], array_fill_keys($this->pushTargets('Enabled'), true));
         foreach ($attempts as $target => $last) {
-            if ($now - $last < 900 || !$this->forecastVisualizationAvailable($target)) {
+            if ($now - $last < 900 || !$this->pushVisualizationAvailable($target)) {
                 continue;
             }
             $attempts[$target] = $now;

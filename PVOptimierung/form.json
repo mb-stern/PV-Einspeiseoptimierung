@@ -87,28 +87,7 @@
                     ]
                 },
                 {"type": "CheckBox", "name": "FloorCompensationAtZero", "caption": "Negative Einspeisevergütung auf 0 begrenzen"},
-                {"type": "Label", "caption": "Nur aktivieren, wenn dein Vertrag für jedes Intervall mindestens 0 garantiert. Damit entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen."},
-                {
-                    "type": "ExpansionPanel",
-                    "caption": "Optional · Push-Hinweise",
-                    "items": [
-                        {"type": "Label", "caption": "Wähle pro Visualisierung, welche Hinweise du erhalten möchtest. Symcon sendet sie an alle dort unter «Benachrichtigungen» für Push aktivierten Geräte."},
-                        {
-                            "type": "List",
-                            "name": "PeakPushVisualizations",
-                            "caption": "Zielvisualisierungen für Push-Hinweise",
-                            "rowCount": 4,
-                            "add": true,
-                            "delete": true,
-                            "multiAdd": true,
-                            "columns": [
-                                {"name": "Instance", "caption": "Kachel-Visualisierung", "width": "auto", "add": 0, "save": true, "edit": {"type": "SelectInstance", "validModules": ["{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}"]}},
-                                {"name": "Enabled", "caption": "Prognosekorrektur", "width": "180px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
-                            ],
-                            "values": []
-                        }
-                    ]
-                }
+                {"type": "Label", "caption": "Nur aktivieren, wenn dein Vertrag für jedes Intervall mindestens 0 garantiert. Damit entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen."}
             ]
         },
         {
@@ -674,6 +653,31 @@
                 "onClick": "echo PVOPT_TestSolarForecasts($id);",
                 "link": false
             }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Push-Benachrichtigungen",
+            "expanded": false,
+            "items": [
+                {"type": "Label", "caption": "Wähle pro Visualisierung, welche Hinweise du erhalten möchtest. Symcon sendet sie an alle dort unter «Benachrichtigungen» für Push aktivierten Geräte."},
+                {
+                    "type": "List",
+                    "name": "PeakPushVisualizations",
+                    "caption": "Zielvisualisierungen für Push-Hinweise",
+                    "rowCount": 4,
+                    "add": true,
+                    "delete": true,
+                    "multiAdd": true,
+                    "columns": [
+                        {"name": "Instance", "caption": "Kachel-Visualisierung", "width": "auto", "add": 0, "save": true, "edit": {"type": "SelectInstance", "validModules": ["{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}"]}},
+                        {"name": "Enabled", "caption": "Prognosekorrektur", "width": "170px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
+                        {"name": "PV", "caption": "PV-Abregelung", "width": "140px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
+                        {"name": "Wallbox", "caption": "Wallboxregelung", "width": "155px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
+                        {"name": "Faults", "caption": "Störungen", "width": "105px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
+                    ],
+                    "values": []
+                }
             ]
         }
     ],
