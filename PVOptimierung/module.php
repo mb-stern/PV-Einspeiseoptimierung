@@ -28,7 +28,7 @@ use PVOptimization\Providers;
 use PVOptimization\PurchaseTariff;
 use PVOptimization\VehicleChargingHistory;
 
-class PVOptimierung extends IPSModule
+class "PV-Einspeiseoptimierung" extends IPSModule
 {
     private const UPDATE_INTERVAL = 15000;
     private const INPUT_UPDATE_DELAY = 250;
