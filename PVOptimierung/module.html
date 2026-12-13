@@ -295,6 +295,7 @@
                 <h2 id="integrationTitle">Netzanschluss</h2>
                 <dl class="battery-prices grid-metrics">
                     <div><dt id="gridPowerLabel">Netzleistung</dt><dd id="gridPower">—</dd></div>
+                    <div><dt>Haus ohne Wallbox</dt><dd id="housePower">—</dd></div>
                     <div id="buyTariffItem" hidden><dt id="buyTariffLabel">Bezugstarif</dt><dd id="buyTariff">—</dd></div>
                 </dl>
                 <p id="buyBreakdown" class="detail" hidden></p>
@@ -428,6 +429,7 @@
             const net = netGridPower(integration);
             get('gridPowerLabel').textContent = net < 0 ? 'Netzbezug' : net > 0 ? 'Netzeinspeisung' : 'Netzleistung';
             get('gridPower').textContent = display(net === null ? null : Math.abs(net) / 1000, 'kW');
+            get('housePower').textContent = display(integration.housePowerKW, 'kW');
             const purchase = integration.purchase;
             get('buyTariffItem').hidden = !purchase;
             get('buyTariffLabel').textContent = purchase ? purchase.period + ' Bezug' : 'Bezugstarif';

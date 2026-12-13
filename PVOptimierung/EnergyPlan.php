@@ -6,6 +6,22 @@ namespace PVOptimization;
 
 final class EnergyPlan
 {
+    public static function housePowerKW(array $energy, ?float $pvKW, ?array $batteryHistory): ?float
+    {
+        if ($pvKW === null || $energy['import'] === null || $energy['export'] === null
+            || ($batteryHistory !== null && $batteryHistory['power'] === null)
+            || count($energy['wallboxes']) !== ($energy['configuredWallboxes'] ?? 0)) {
+            return null;
+        }
+        $chargers = array_column($energy['wallboxes'], 'power', 'powerVariable');
+        if (in_array(null, $chargers, true)) {
+            return null;
+        }
+        // Storage charging is positive. Independent meter updates can briefly give a negative balance.
+        $watts = $pvKW * 1000 + $energy['import'] - $energy['export'] - ($batteryHistory['power'] ?? 0) - array_sum($chargers);
+        return max(0.0, $watts) / 1000;
+    }
+
     public static function wallboxPause(
         array $wallbox, array $view, array $hourly, array $energy, ?float $pv, float $chargeWatts, int $now
     ): ?array {

@@ -1908,6 +1908,7 @@ class PVOptimierung extends IPSModule
             'integration' => $this->ReadPropertyInteger('EnergyManagerInstance') > 0 ? [
                 'import' => $energy['import'],
                 'export' => $energy['export'],
+                'housePowerKW' => EnergyPlan::housePowerKW($energy, $power, $batteryHistory),
                 'samples' => $gridSamples,
                 'purchase' => $purchaseTariff,
                 'status' => $loadStatuses,
