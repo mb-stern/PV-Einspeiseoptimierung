@@ -24,7 +24,7 @@ Damit ergänzt der PV-Optimierer den Symcon Energie Manager um die Planung und R
    - **Wallbox-Ladepause** – Wallbox im Energie Manager auf **Automatisch** stellen, eine stündliche Solarprognose einrichten und bei Bedarf **Ladepause im Energie Manager einrichten** anklicken.
 5. **Prüfen und einschalten.** Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Fehlen eigene Aufzeichnungen, erscheint **Eigene Modulvariablen aufzeichnen**. Die Liste prüfen und bestätigen. Fehlende externe Aufzeichnungen nennt die Prüfung mit Name und ID. Diese bei Bedarf direkt im Symcon-Archiv aktivieren. Die gewünschten Automatiken in der Kachel einschalten.
 
-Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Energie Manager und Netzanschluss → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
+Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Datenquelle Energie Manager → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
 
 **Haus ohne Wallbox** zeigt unter **Netzanschluss** den aktuellen Hausverbrauch in kW. Das Modul addiert PV-Leistung, Netzbezug und Speicherentladung und zieht Einspeisung, Speicherladung und die Ladeleistung aller Wallboxen ab. Fehlen Messwerte, erscheint ein Strich. Dafür ist keine zusätzliche Aufzeichnung erforderlich.
 

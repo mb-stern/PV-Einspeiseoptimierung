@@ -3,7 +3,7 @@
         {
             "type": "ExpansionPanel",
             "name": "EnergyManagerSettings",
-            "caption": "Energie Manager und Netzanschluss",
+            "caption": "Datenquelle Energie Manager",
             "items": [
                 {"type": "SelectInstance", "name": "EnergyManagerInstance", "caption": "Energie Manager als gemeinsame Datenquelle", "validModules": ["{2E863560-5434-7166-C3F6-111D5D471A43}"]},
                 {"type": "Button", "caption": "Energie Manager finden", "onClick": "echo PVOPT_FindEnergyManager($id);", "link": false},

@@ -7,7 +7,7 @@
 ## Einrichtung
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Optimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Optimierung** anlegen. Das Modul setzt IP-Symcon 8.0 voraus. Funktionen des Energie Managers wie getrennte Netzwerte sowie direkt und indirekt eingebundene Speicher setzen Symcon 8.1 voraus.
-2. Beim Öffnen des Formulars sucht die PV-Optimierung nach vorhandenen Energie Managern, wenn eine Zuordnung fehlt. Unter **Energie Manager und Netzanschluss** auf **Energie Manager finden** klicken. Bei genau einer passenden Instanz trägt die Suche sie ins Formular ein. Bei mehreren werden Pfad und Objekt-ID angezeigt. Dann die passende Instanz in der gefilterten Auswahl wählen. Mit **Übernehmen** speichern.
+2. Beim Öffnen des Formulars sucht die PV-Optimierung nach vorhandenen Energie Managern, wenn eine Zuordnung fehlt. Unter **Datenquelle Energie Manager** auf **Energie Manager finden** klicken. Bei genau einer passenden Instanz trägt die Suche sie ins Formular ein. Bei mehreren werden Pfad und Objekt-ID angezeigt. Dann die passende Instanz in der gefilterten Auswahl wählen. Mit **Übernehmen** speichern.
 3. Im **Energie Manager** unter **Energiepreise** die Variable **Marktdaten** der offiziellen Symcon-Instanz **Strompreis** auswählen und speichern. Für die Schweiz **EPEX Spot** und den Markt **CH** im Modul **Strompreis** einstellen. Die PV-Optimierung übernimmt die aktuellen und künftigen Preisintervalle über den Energie Manager. Nach einem Update von der früheren direkten Preisabfrage den Energie Manager einmal zuordnen.
 4. Unter **Einspeisevergütung** die Währung wählen. Für CHF und andere Fremdwährungen übernimmt das Modul den EZB-Referenzkurs. Der verwendete Kurs und sein Datum stehen im Formular. Den Anteil und den Abzug entsprechend dem Vergütungsvertrag einstellen. Mit 100 % und 0 Abzug entspricht die berechnete Vergütung dem umgerechneten Börsenpreis. Uhrzeiten für die Kachel, den Niedertarif und die Tagesprognose folgen der Zeitzone des Symcon-Servers. [EZB-Referenzkurse](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.de.html)
 5. Die Instanz in der **Kachel-Visualisierung** hinzufügen. Mit dem zugeordneten Energie Manager und der gewählten Währung stehen die Marktdaten und bereits zugeordnete PV-Messwerte zur Verfügung. Abschnitte mit **Optional** lassen sich bei Bedarf öffnen. **Konfiguration prüfen** zeigt Hinweise zu den gespeicherten Zuordnungen und Messwerten. Vor der Prüfung Änderungen mit **Übernehmen** speichern.
@@ -140,13 +140,13 @@ Die Überschussnutzung wird im Energie Manager eingerichtet. Beim Update werden 
 
 ## Automatische Wallboxregelung
 
-**Automatische Wallboxregelung** plant die Ladepause vor einem Minuspreisfenster. Eine einzelne Wallbox wird automatisch erkannt. Bei mehreren Wallboxen lässt sich das gewünschte Gerät unter **Energie Manager und Netzanschluss** wählen.
+**Automatische Wallboxregelung** plant die Ladepause vor einem Minuspreisfenster. Eine einzelne Wallbox wird automatisch erkannt. Bei mehreren Wallboxen lässt sich das gewünschte Gerät unter **Datenquelle Energie Manager** wählen.
 
 Die Kachel zeigt Ladeleistung, SoC und deren Verlauf aus dem Symcon-Archiv. Bei openWB Series2 wird der Fahrzeug-SoC ausgeblendet, wenn der Stecker frei ist. Nach dem Anstecken steht **Warte auf aktuellen Ladestand**, bis die SoC-Variable in Symcon nach dem Steckerwechsel auf einen gültigen Prozentwert wechselt. Wiederholungen des alten Werts lösen den Hinweis nicht auf. Bis dahin läuft das Laden nach den Regeln des Energie Managers. Die PV-Optimierung verwendet den alten Wert weder für die Ladepause noch zur Beurteilung, ob die Wallbox Überschuss aufnehmen kann. Die **Ladevorschau** zeigt beim normalen Laden **Lädt über Energie Manager** und bei 100 % **Ladeziel erreicht**. Bei einer geplanten Ladepause stehen dort die Uhrzeit der Freigabe und der erwartete PV-Überschuss. Weitere negative Einspeisefenster und die erwartete PV-Erzeugung lassen sich bei Bedarf aufklappen. Abfahrtszeit und Ladeziel bleiben beim Energie Manager.
 
 ### Wie die Wallbox Ladeprofile lernt
 
-**Externer Ladestand (optional).** Wenn der Energie Manager von der Wallbox keinen oder nur verzögert einen SoC erhält, unter **Energie Manager und Netzanschluss → Optional · Externer Fahrzeug-SoC** eine numerische Variable mit 0 bis 100 % auswählen. Bei mehreren Fahrzeugen muss sie den Ladestand des jeweils angeschlossenen Autos liefern. Die Auswahl gilt nur für die gewählte Wallbox. Zum Zurückwechseln auf den Energie Manager das Feld leeren und übernehmen.
+**Externer Ladestand (optional).** Wenn der Energie Manager von der Wallbox keinen oder nur verzögert einen SoC erhält, unter **Datenquelle Energie Manager → Optional · Externer Fahrzeug-SoC** eine numerische Variable mit 0 bis 100 % auswählen. Bei mehreren Fahrzeugen muss sie den Ladestand des jeweils angeschlossenen Autos liefern. Die Auswahl gilt nur für die gewählte Wallbox. Zum Zurückwechseln auf den Energie Manager das Feld leeren und übernehmen.
 
 Die Kachel, das Lernen der Ladeprofile und die Ladepause verwenden dieselbe Quelle. Nach einem Quellenwechsel die Aufzeichnung über **Konfiguration prüfen** kontrollieren. Ohne bisherige Archivwerte beginnt das Lernen mit den nächsten Ladungen. Bei fehlendem oder ungültigem externem SoC plant das Modul keine Ladepause. Der Energie Manager steuert weiter.
 
@@ -162,7 +162,7 @@ Eine Ladung von 7,3 kWh für einen Anstieg von 40 auf 50 % entspricht hochgerech
 
 ## Ladepause vor einem Minuspreisfenster
 
-1. In der PV-Optimierung unter **Energie Manager und Netzanschluss** die passende Wallbox auswählen und die Konfiguration übernehmen. Der Abschnitt zeigt, ob die Ladepause bereits verknüpft ist.
+1. In der PV-Optimierung unter **Datenquelle Energie Manager** die passende Wallbox auswählen und die Konfiguration übernehmen. Der Abschnitt zeigt einen Hinweis, wenn die Bedingung für die Ladepause fehlt.
 2. Fehlt die Bedingung, **Ladepause im Energie Manager einrichten** klicken. Nach Bestätigung fügt das Modul **Wallbox-Ladepause ist Aus** zur ausgewählten Wallbox hinzu und erhält die bisherigen Bedingungen einschliesslich der Steckerbedingung. Die Variable **Wallbox-Ladepause** steht im Normalbetrieb auf **Aus**. Die Auswertung der Bedingungen und der Mindest- oder Nachlaufzeit bleibt beim Energie Manager.
 3. Den Wallbox-Modus **Automatisch** beibehalten und in der PV-Kachel **Automatische Wallboxregelung** einschalten. Falls die Regel noch fehlt oder anders verknüpft ist, zeigt die Kachel einen Hinweis und der Energie Manager lädt wie gewohnt.
 
