@@ -938,7 +938,12 @@ class PVEinspeiseoptimierung extends IPSModule
                 if (isset($scripts[$name])) {
                     $item['onChange'] = $scripts[$name];
                 }
-                $editor[] = array_replace($item, $fields[$name] ?? []);
+                $item = array_replace($item, $fields[$name] ?? []);
+                if ($name === 'Restricted') {
+                    $item = ['type' => 'ExpansionPanel', 'name' => 'PlantLimitSettings', 'items' => [$item]]
+                        + $fields['PlantLimitSettings'];
+                }
+                $editor[] = $item;
                 if ($name === 'Mode') {
                     foreach (['PlantDetectedPower', 'PlantDetectedTarget', 'PlantDetectedGuard'] as $label) {
                         $editor[] = ['type' => 'Label', 'name' => $label] + $fields[$label];
@@ -957,6 +962,8 @@ class PVEinspeiseoptimierung extends IPSModule
         $power = $native['variables']['power']['id'] ?? 0;
         $values = ['Mode' => $mode, 'Power' => $power, 'PowerAuto' => $native !== null, 'Unit' => 'w',
             'Target' => $native['variables']['target']['id'] ?? 0, 'Guard' => 0, 'ProductionLimit' => 'fixed'];
+        // A change of device can also change the limit unit (W / %).
+        $values['Restricted'] = ($native['goodWe'] ?? false) ? 0 : -1;
         foreach ($values as $field => $value) {
             $this->UpdateFormField($field, 'value', $value);
         }
@@ -1019,6 +1026,12 @@ class PVEinspeiseoptimierung extends IPSModule
         $settings['Target'] = ['visible' => $manual, 'validVariableTypes' => $mode === 'binary' ? [0] : [1, 2]];
         $settings['Guard'] = ['visible' => $mode === 'limit'];
         $settings['ProductionLimit'] = ['visible' => $mode === 'limit'];
+        $goodWe = $detected && $native['goodWe'];
+        $settings['PlantLimitSettings'] = [
+            'visible' => $detected || $mode === 'limit',
+            'expanded' => !$goodWe || $mode === 'monitor',
+            'caption' => $goodWe ? 'Optional · Einspeisegrenze (Standard 0 W)' : 'Leistungsgrenze',
+        ];
         $settings['Restricted'] = [
             'visible' => $detected || $mode === 'limit',
             'caption' => $detected ? ($native['goodWe'] ? 'Maximale Netzeinspeisung bei Abregelung' : 'Untergrenze des dynamischen Leistungslimits')
@@ -2984,6 +2997,7 @@ class PVEinspeiseoptimierung extends IPSModule
         $order = [];
         $dynamic = [];
         $goodWeLimit = null;
+        $exportGuards = [];
         foreach ($plants as $plant) {
             $target = $plant['target'];
             $guard = $plant['guard'];
@@ -2999,6 +3013,7 @@ class PVEinspeiseoptimierung extends IPSModule
                 $dynamic[$target] = $plant;
             }
             if ($plant['goodWe'] && $plant['mode'] === 'native') {
+                $exportGuards[$target] = $plant['restricted'];
                 $goodWeLimit = min($goodWeLimit ?? $plant['restricted'], $plant['restricted']);
             }
         }
@@ -3019,7 +3034,10 @@ class PVEinspeiseoptimierung extends IPSModule
             return [null, null, 'Ladung gestartet · PV für den Energie Manager freigeben'];
         }
         $exportLimit = max(50.0, $goodWeLimit ?? 0, $charging !== [] ? self::CHARGING_EXPORT_WATTS : 0);
-        $excess = $energy['export'] > $exportLimit;
+        // The GoodWe controls its own export. Keep the production deadband for other stages.
+        $nextTarget = $order[$stage['count'] ?? 0] ?? null;
+        $threshold = $charging === [] ? ($exportGuards[$nextTarget] ?? $exportLimit) : $exportLimit;
+        $excess = $energy['export'] > $threshold;
         if (!$excess && $stage === [] && !isset($state['pvCheckUntil'])) {
             unset($state['pvSurplusWait']);
             return [null, null, 'Netzeinspeisung innerhalb der Abregelungsgrenze', $order !== [] && $energy['export'] <= 50];

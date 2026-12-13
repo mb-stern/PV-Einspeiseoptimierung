@@ -56,9 +56,10 @@ final class PlantBindings
                 }
                 $instances[$instance] = true;
             }
-            $missing[] = ['Instance' => $instance, 'Mode' => 'monitor', 'Power' => $power,
+            $goodWe = $native['goodWe'] ?? false;
+            $missing[] = ['Instance' => $instance, 'Mode' => $goodWe ? 'native' : 'monitor', 'Power' => $power,
                 'PowerAuto' => $native !== null && $power === $native['variables']['power']['id'],
-                'Unit' => 'w', 'Target' => 0, 'Guard' => 0, 'ProductionLimit' => 'fixed', 'Restricted' => -1];
+                'Unit' => 'w', 'Target' => 0, 'Guard' => 0, 'ProductionLimit' => 'fixed', 'Restricted' => $goodWe ? 0 : -1];
         }
         return $missing;
     }
