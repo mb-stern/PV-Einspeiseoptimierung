@@ -4,7 +4,7 @@
     "name": "PV-Einspeiseoptimierung",
     "url": "https://github.com/mb-stern/PV-Einspeiseoptimierung",
     "compatibility": {
-        "version": "8.0"
+        "version": "10.0"
     },
     "version": "1.0",
     "build": 0,

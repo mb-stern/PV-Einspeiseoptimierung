@@ -188,13 +188,6 @@
     <header>
         <div class="control">
             <div class="switch-with-hint">
-                <button id="controlSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="controlLabel" aria-describedby="controlHint" disabled>
-                    <span id="controlLabel">Automatische PV-Abregelung</span> · <strong id="controlValue" aria-hidden="true">—</strong>
-                </button>
-                <div id="controlHint" class="switch-hint" role="tooltip">Begrenzt die eingebundenen PV-Anlagen bei negativer Vergütung und verbleibender Netzeinspeisung. Bei Aus stellt das Modul die vorherigen Gerätewerte wieder her.</div>
-            </div>
-            <span id="controlFeedback" class="detail" role="status"></span>
-            <div class="switch-with-hint">
                 <button id="wallboxSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="wallboxLabel" aria-describedby="wallboxHint wallboxStatus" disabled>
                     <span id="wallboxLabel">Automatische Wallboxregelung</span> · <strong id="wallboxValue" aria-hidden="true">—</strong>
                 </button>
@@ -231,7 +224,7 @@
             </details>
         </div>
         <div class="header-status detail" aria-live="polite">
-            <p id="status" hidden></p>
+            <p id="status"></p>
             <p id="wallboxStatus" hidden></p>
         </div>
     </header>
@@ -398,7 +391,6 @@
     const plantColors = ['plant-green', 'plant-blue', 'plant-amber', 'plant-pink'];
     const plantColor = index => plantColors[index % plantColors.length];
     const switches = [
-        {id: 'control', key: 'automaticControl', action: 'SetAutomaticControl', requested: null},
         {id: 'wallbox', key: 'wallboxControl', action: 'SetWallboxControl', requested: null},
     ];
 
@@ -462,16 +454,11 @@
             const row = document.createElement('li');
             const name = document.createElement('span');
             const power = document.createElement('output');
-            const status = document.createElement('span');
             name.className = 'plant-name';
             name.style.setProperty('--plant-color', 'var(--' + plantColor(index) + ')');
             name.textContent = plant.name;
             power.textContent = display(plant.power, 'kW');
-            status.className = 'detail';
-            status.textContent = plant.mode !== 'monitor' && state.automaticControl === false && !state.manual?.pv
-                ? (plant.releasePending ? 'Rückgabe an Wechselrichter läuft' : 'Regelung am Wechselrichter')
-                : plant.status === 'Automatik aus' && state.automaticControl === true ? 'Nächste Prüfung ausstehend' : plant.status;
-            row.append(name, power, status);
+        row.append(name, power);
             return row;
         }));
         get('compensation').textContent = displayPrice(state.compensation, 5);
@@ -526,19 +513,17 @@
 
     function renderHeaderStatus(pause) {
         const pv = get('status');
-        const pvUntil = state.pvCurtailmentUntil;
-        const pvLimited = state.automaticControl === true && Number.isFinite(pvUntil) && pvUntil > state.now;
-        pv.textContent = pvLimited ? 'PV · Abregelung bis ' + untilLabel(pvUntil)
-            : state.pvCheckUntil > state.now ? 'PV · Überschussprüfung bis ' + untilLabel(state.pvCheckUntil)
-            : state.manual?.pv ? 'PV · Manueller Test' : 'PV · Kein Eingriff';
-        pv.hidden = typeof state.automaticControl !== 'boolean' && !state.status;
+        pv.textContent = state.status || '§9 · Warte auf Preisdaten';
+        if (state.feedInActive && state.pvCurtailmentUntil > state.now) {
+            pv.textContent += ' bis ' + untilLabel(state.pvCurtailmentUntil);
+        }
         pv.title = state.status || '';
 
         const wallbox = get('wallboxStatus');
         wallbox.textContent = pause ? 'Wallbox · Ladepause bis ' + untilLabel(pause.start)
-            : state.wallboxNotice ? 'Wallbox · Rückgabe läuft' : 'Wallbox · Kein Eingriff';
-        wallbox.hidden = !state.wallbox && !state.wallboxStatus && !state.wallboxNotice;
-        wallbox.title = [state.wallboxStatus, state.wallboxNotice].filter(Boolean).join(' · ');
+            : 'Wallbox · Kein Eingriff';
+        wallbox.hidden = !state.wallbox && !state.wallboxStatus;
+        wallbox.title = state.wallboxStatus || '';
     }
 
     function updateSwitch(control) {
@@ -619,7 +604,6 @@
             details = state.wallboxStatus || '';
             plan = 'Lädt über Energie Manager';
         }
-        details = [details, state.wallboxNotice].filter(Boolean).join(' · ');
         get('vehiclePlan').textContent = plan;
         get('vehiclePlanDetails').textContent = details;
         get('vehiclePlanDetails').hidden = details === '';
