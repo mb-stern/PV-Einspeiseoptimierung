@@ -34,6 +34,17 @@ final class ControlJournal
         $this->add($key, $entry, [], 'planned', true);
     }
 
+    public function note(string $key, array $entry, bool $onlyChanged = false): bool
+    {
+        $last = $this->events[$this->latest[$key] ?? 0] ?? null;
+        if ($onlyChanged && $last !== null && $last['action'] === $entry['action'] && $last['reason'] === $entry['reason']) {
+            return false;
+        }
+        $this->add($key, $entry, [], 'info', false);
+        $this->trim();
+        return true;
+    }
+
     public function command(string $key, array $entry, array $expected, bool $accepted, bool $ongoing): void
     {
         $id = $this->latest[$key] ?? null;
@@ -119,6 +130,11 @@ final class ControlJournal
             }
             unset($event);
         }
+        $this->trim();
+    }
+
+    private function trim(): void
+    {
         $cutoff = $this->now - self::RETENTION;
         $this->events = array_filter($this->events, static fn(array $event): bool => ($event['end'] ?? PHP_INT_MAX) >= $cutoff);
         if (count($this->events) > self::MAX_ENTRIES) {

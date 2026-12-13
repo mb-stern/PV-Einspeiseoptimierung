@@ -36,6 +36,11 @@ Je nach Einrichtung umfasst die Prüfung die Leistung der PV-Anlagen, Netzbezug 
 
 ## Protokoll
 
+- Manuelles Ein- oder Ausschalten der PV- oder Wallboxautomatik erscheint jeweils einmal. Der Filter **Verbraucher** enthält die Wallboxregelung.
+- **Gerätetest** bündelt die Ergebnisse der PV-Anlagen in einem Eintrag. Nur der erste Test und Änderungen am Ergebnis erscheinen. Schwankende Leistung allein zählt nicht als Änderung.
+- **Zur Überschussprüfung freigegeben** erscheint, sobald die zuvor aktive PV-Begrenzung vor einem weiteren Minuspreisintervall zurückgegeben wurde. Die Details nennen das Ende der Prüfung.
+- **Keine Abregelung nötig** erscheint bei negativer Vergütung, laufender PV-Produktion und höchstens 50 W verbleibender Einspeisung. Innerhalb einer durchgehend negativen Preisphase lösen kleine Messschwankungen keine Wiederholung aus. Nach einem tatsächlichen Eingriff kann eine neue Meldung folgen.
+
 Beim Überfahren der Automatikschalter mit der Maus oder beim Anwählen per Tabulatortaste erscheint ein Hinweis zur jeweiligen Funktion. Der Hinweis liegt mit deckendem Hintergrund über den Kachelinhalten.
 
 Die Schaltfläche **Protokoll** steht neben den Automatikschaltern. Das Protokoll zeigt je Seite zehn Einträge, jeweils den neuesten zuerst. Auf schmalen Kacheln öffnet es sich über die ganze Breite unter den Schaltern. Über **Ältere** und **Neuere** lassen sich die Seiten wechseln. Unter **Filter** kann die Liste nach Datum und Bereich eingeschränkt werden. Ein aufgeklappter Eintrag zeigt den Auslöser und die verfügbaren Werte zum Zeitpunkt des Eingriffs, etwa Vergütung, Netzleistung, Ladezustand und erwartetes Preisfenster. Markierungen in der Preisübersicht führen direkt zur Seite und zum passenden Eintrag. Die Zahl am Protokoll zeigt neue ungesehene Einträge. Beim ersten Laden der Kachel gilt der vorhandene Stand als gesehen. Danach markiert das Öffnen einer Protokollseite die dort angezeigten Einträge als gesehen. Der Browser merkt sich den Stand pro PV-Optimierungsinstanz, sofern Browserspeicher verfügbar ist.

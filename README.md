@@ -14,6 +14,8 @@ Damit ergänzt der PV-Optimierer den Symcon Energie Manager um die Planung und R
 
 **Während ein Auto lädt**, greift die PV-Abregelung bei negativer Vergütung erst ein, wenn die Netzeinspeisung fünf Minuten lang durchgehend über 1 kW liegt. Ohne laufende Ladung gilt die normale Abregelungsgrenze. Die Ladeleistung bestimmt immer der Energie Manager.
 
+Das **Protokoll** der Kachel zeigt Eingriffe und Rückgaben, manuelle Wechsel der PV- und Wallboxautomatik, geänderte Gerätetestergebnisse und die vorübergehende PV-Freigabe zur Überschussprüfung. Bei negativer Vergütung meldet es auch, wenn der Eigenverbrauch eine Abregelung erübrigt. Wiederholte Prüfungen desselben Zustands erzeugen keinen weiteren Eintrag.
+
 ## In fünf Schritten einrichten
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Optimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Optimierung** anlegen.

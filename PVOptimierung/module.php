@@ -815,6 +815,7 @@ class PVOptimierung extends IPSModule
             throw new RuntimeException('Die PV-Optimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
         }
         try {
+            $changed = $this->ReadAttributeBoolean('WallboxControl') !== $enabled;
             $this->WriteAttributeBoolean('WallboxControl', $enabled);
             if (!$enabled) {
                 $this->writeWallboxPause(null, time());
@@ -823,6 +824,9 @@ class PVOptimierung extends IPSModule
             $tile['wallboxControl'] = $enabled;
             $tile['wallboxStatus'] = $enabled ? 'Wallboxregelung wird geprüft' : 'Wallbox wird an den Energie Manager zurückgegeben';
             $tile['wallboxPause'] = null;
+            if ($changed) {
+                $this->recordUserEvent($tile, 'wallbox-auto', 'load', 'Wallboxregelung', $enabled ? 'Automatik ein' : 'Automatik aus', 'Manuell umgeschaltet');
+            }
             $this->updateTile($tile);
             $this->SetTimerInterval('Update', 250);
         } finally {
@@ -837,6 +841,7 @@ class PVOptimierung extends IPSModule
             throw new RuntimeException('Die PV-Optimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
         }
         try {
+            $changed = $this->automaticControlEnabled() !== $enabled;
             $this->WriteAttributeInteger('AutomaticControlState', $enabled ? 1 : 0);
             $this->WriteAttributeString('ManualControl', '{}');
             $tile = json_decode($this->ReadAttributeString('Tile'), true) ?? [];
@@ -847,6 +852,9 @@ class PVOptimierung extends IPSModule
             $tile['status'] = $enabled ? 'PV-Abregelung wird geprüft' : '';
             $tile['pvCurtailmentUntil'] = null;
             $tile['pvCheckUntil'] = null;
+            if ($changed) {
+                $this->recordUserEvent($tile, 'pv-auto', 'pv', 'PV-Abregelung', $enabled ? 'Automatik ein' : 'Automatik aus', 'Manuell umgeschaltet');
+            }
             $this->updateTile($tile);
             $this->SetTimerInterval('Update', 250);
         } finally {
@@ -1277,9 +1285,15 @@ class PVOptimierung extends IPSModule
             }
         }
         $lines = ['Gerätetest mit gespeicherter Konfiguration'];
+        $outcomes = [];
         foreach ($devices as $index => $device) {
-            $lines[] = $device['name'] . ' · ' . $device['status'] . ' · ' . implode(' / ', $results[$index] ?? []);
+            $result = implode(' / ', $results[$index] ?? []);
+            $lines[] = $device['name'] . ' · ' . $device['status'] . ' · ' . $result;
+            $outcomes[] = $device['name'] . ' · ' . $result;
         }
+        $tile = json_decode($this->ReadAttributeString('Tile'), true) ?? [];
+        $this->recordUserEvent($tile, 'pv-test', 'pv', 'PV-Anlagen', 'Gerätetest', implode("\n", $outcomes), true);
+        $this->updateTile($tile);
         return implode("\n", $lines);
     }
 
@@ -1823,14 +1837,20 @@ class PVOptimierung extends IPSModule
         [$wallboxPause, $wallboxStatus] = $this->updateWallboxPause(
             $energy, $wallbox, $wallboxView, $hourlyForecast, $power, $compensation, $now, $journal, $journalContext
         );
+        $selfConsumption = false;
         if ($manualPV === null) {
             $upcoming = $this->upcomingPVCheck($graphPrices, $energy, $now);
-            [$pvDecision, $stageTargets, $pvWait] = $this->stageCurtailment($state, $energy, $plants, $decision, $now, $upcoming);
+            [$pvDecision, $stageTargets, $pvWait, $selfConsumption] = $this->stageCurtailment($state, $energy, $plants, $decision, $now, $upcoming) + [3 => false];
         } else {
             unset($state['pvCurtailment'], $state['pvSurplusWait'], $state['pvCheckUntil'], $state['chargingPeak']);
             $pvDecision = $manualPV['command'] === 'release';
             $stageTargets = null;
             $pvWait = '';
+        }
+        if (!isset($state['pvCheckUntil'])) {
+            unset($state['journalReleasePending']);
+        } elseif (!isset($state['journalReleasePending'])) {
+            $state['journalReleasePending'] = $this->pvCurtailmentApplied(json_decode($this->ReadAttributeString('PVControlOwnership'), true) ?? []);
         }
         [$status, $plantStatuses] = $this->control(
             $state, $plants, $pvDecision, $now, stageTargets: $stageTargets, manualTargets: $manualPV['targets'] ?? null,
@@ -1846,7 +1866,6 @@ class PVOptimierung extends IPSModule
         foreach (['forecastJournal', 'forecastCurtailment'] as $key) {
             $state[$key] = array_filter($state[$key] ?? [], static fn(string $date): bool => $date >= $oldestForecast, ARRAY_FILTER_USE_KEY);
         }
-        $this->updateControlJournal($state, $energy, $journal, $storedJournal);
         $plantReadings = [];
         $ownedPV = json_decode($this->ReadAttributeString('PVControlOwnership'), true) ?? [];
         if (isset($state['pvCheckUntil']) && ($ownedPV !== [] || ($state['pvCheckPending'] ?? false))) {
@@ -1855,6 +1874,9 @@ class PVOptimierung extends IPSModule
                 : 'PV-Überschuss für den Energie Manager freigeben bis ' . date('H:i:s', $state['pvCheckUntil']);
         }
         $state['pvCheckPending'] = isset($state['pvCheckUntil']) && $ownedPV !== [];
+        $this->journalPVDecisions($state, $journal, $journalContext, $ownedPV, $manualPV !== null,
+            $selfConsumption && $power !== null && $power * 1000 > $energy['export']);
+        $this->updateControlJournal($state, $energy, $journal, $storedJournal);
         $currentNegativeWindow = $negativeWindows[0] ?? null;
         $pvCurtailmentUntil = $manualPV === null && $pvDecision === false && $this->automaticControlEnabled()
             && $currentNegativeWindow !== null && $currentNegativeWindow['start'] <= $now
@@ -1996,6 +2018,37 @@ class PVOptimierung extends IPSModule
                 'expires' => $now + 86400,
                 'attempts' => array_fill_keys($targets, 0),
             ];
+        }
+    }
+
+    private function journalPVDecisions(array &$state, ControlJournal $journal, array $context, array $ownedPV, bool $manual, bool $selfConsumption): void
+    {
+        if (($state['journalReleasePending'] ?? false) && $ownedPV === []) {
+            $journal->note('pv-check', ['kind' => 'pv', 'device' => 'PV-Anlagen',
+                'action' => 'Zur Überschussprüfung freigegeben',
+                'reason' => 'Vor dem nächsten Minuspreisintervall kann der Energie Manager bis ' . date('H:i:s', $state['pvCheckUntil']) . ' Uhr Verbraucher zuschalten.',
+            ] + $context);
+            $state['journalReleasePending'] = false;
+        }
+        // Ignore meter fluctuations until the price window ends or control actually intervenes.
+        if ($context['price'] === null || $context['price'] >= 0 || $manual || !$this->automaticControlEnabled() || $ownedPV !== []) {
+            unset($state['journalSelfConsumption']);
+        } elseif ($selfConsumption && empty($state['journalSelfConsumption'])) {
+            $journal->note('pv-consumption', ['kind' => 'pv', 'device' => 'PV-Anlagen',
+                'action' => 'Keine Abregelung nötig',
+                'reason' => 'Negative Vergütung · Nach Eigenverbrauch bleiben höchstens 50 W Netzeinspeisung.',
+            ] + $context);
+            $state['journalSelfConsumption'] = true;
+        }
+    }
+
+    // Call while holding the same update lock as the automatic control cycle.
+    private function recordUserEvent(array &$tile, string $key, string $kind, string $device, string $action, string $reason, bool $onlyChanged = false): void
+    {
+        $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
+        if ($journal->note($key, compact('kind', 'device', 'action', 'reason'), $onlyChanged)) {
+            $this->WriteAttributeString('ControlJournal', json_encode($journal->data(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+            $tile['controlJournal'] = $journal->entries();
         }
     }
 
@@ -3009,7 +3062,7 @@ class PVOptimierung extends IPSModule
         $excess = $energy['export'] > $exportLimit;
         if (!$excess && $stage === [] && !isset($state['pvCheckUntil'])) {
             unset($state['pvSurplusWait']);
-            return [null, null, 'Netzeinspeisung innerhalb der Abregelungsgrenze'];
+            return [null, null, 'Netzeinspeisung innerhalb der Abregelungsgrenze', $order !== [] && $energy['export'] <= 50];
         }
         // A limit can hide the surplus the next consumer needs to see.
         $offeredSurplus = max($energy['export'], $stage['offeredSurplus'] ?? 0);

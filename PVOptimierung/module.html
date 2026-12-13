@@ -146,7 +146,7 @@
     .journal-line { display: inline-grid; width: calc(100% - 23px); grid-template-columns: minmax(112px, auto) minmax(0, 1fr) auto; gap: 5px 12px; align-items: baseline; margin-left: 6px; vertical-align: top; overflow-wrap: anywhere; }
     .journal-context { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0 4px 16px; }
     .journal-context dt { font-size: 12px; color: var(--muted); }
-    .journal-context dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+    .journal-context dd { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
     .journal-context > div:first-child { flex: 0 0 100%; }
     #houseBatteryCanvas { height: clamp(124px, 16vh, 158px); }
     #houseBatteryEmpty { margin: 5px 0 0; }
@@ -836,7 +836,8 @@
         const title = document.createElement('strong');
         title.textContent = event.device + ' · ' + event.action;
         line.append(time, title);
-        if (event.kind !== 'forecast' || event.status !== 'confirmed') {
+        const info = event.status === 'info';
+        if (!info && (event.kind !== 'forecast' || event.status !== 'confirmed')) {
             const status = document.createElement('span');
             status.className = 'detail';
             status.textContent = journalStatus[event.status] || '';
@@ -855,17 +856,17 @@
             item.append(key, value);
             context.append(item);
         };
-        add('Grund', event.reason);
+        add(info ? 'Details' : 'Grund', event.reason);
         if (event.window) {
             const label = event.kind === 'load' ? 'Minuspreisfenster' : 'Hochpreisfenster';
             const description = event.kind === 'load' ? ' · Tiefstwert ' : ' · Basisvergütung bis ';
             add(label, intervalLabel(event.window) + description + journalPrice(event.window.value, event.currency));
         }
-        if (Number.isFinite(event.price)) add(event.basePrice ? 'Basisvergütung beim Stellbefehl' : 'Einspeisevergütung beim Stellbefehl', journalPrice(event.price, event.currency));
+        if (Number.isFinite(event.price)) add(info ? 'Einspeisevergütung' : event.basePrice ? 'Basisvergütung beim Stellbefehl' : 'Einspeisevergütung beim Stellbefehl', journalPrice(event.price, event.currency));
         if (Number.isFinite(event.purchase)) add('Bezugstarif', journalPrice(event.purchase, event.currency));
         if (event.solarBeforeWindow > 0) add('PV-Ladung vor dem Hochpreisfenster geschätzt', display(event.solarBeforeWindow, 'kWh', 1));
-        if (Number.isFinite(event.export)) add('Netzeinspeisung beim Stellbefehl', display(event.export, 'W', 0));
-        if (Number.isFinite(event.import)) add('Netzbezug beim Stellbefehl', display(event.import, 'W', 0));
+        if (Number.isFinite(event.export)) add(info ? 'Netzeinspeisung' : 'Netzeinspeisung beim Stellbefehl', display(event.export, 'W', 0));
+        if (Number.isFinite(event.import)) add(info ? 'Netzbezug' : 'Netzbezug beim Stellbefehl', display(event.import, 'W', 0));
         if (Number.isFinite(event.importLimit)) add('Bezugsgrenze', display(event.importLimit, 'W', 0));
         if (Number.isFinite(event.soc)) add('Speicher beim Start', display(event.soc, '%', 1));
         if (event.feedbackAt && event.kind !== 'forecast') add('Stellwert bestätigt um', hour(event.feedbackAt));
