@@ -140,7 +140,11 @@ Die Kachel zeigt Ladeleistung, SoC und deren Verlauf aus dem Symcon-Archiv. Bei 
 
 ### Wie die Wallbox Ladeprofile lernt
 
-**Teilladungen genügen.** Das Fahrzeug muss weder 80 % noch 100 % erreichen. Das Modul lernt auch beim manuellen Laden und bei wechselnder Ladeleistung. Der Ladestand (SoC) und die Ladeleistung stammen aus den im Energie Manager hinterlegten Variablen. Bei openWB Series2 verwendet das Modul zusätzlich den Energiezähler und den Steckerstatus der zugeordneten Wallbox. Fehlen ausreichende Zählerwerte, schätzt es die Ladeenergie aus dem Leistungsverlauf.
+**Externer Ladestand (optional).** Wenn der Energie Manager von der Wallbox keinen oder nur verzögert einen SoC erhält, unter **Energie Manager und Netzanschluss → Optional · Externer Fahrzeug-SoC** eine numerische Variable mit 0 bis 100 % auswählen. Bei mehreren Fahrzeugen muss sie den Ladestand des jeweils angeschlossenen Autos liefern. Die Auswahl gilt nur für die gewählte Wallbox. Zum Zurückwechseln auf den Energie Manager das Feld leeren und übernehmen.
+
+Die Kachel, das Lernen der Ladeprofile und die Ladepause verwenden dieselbe Quelle. Das Modul aktiviert die Archivaufzeichnung für den gewählten SoC. Ohne bisherige Archivwerte beginnt das Lernen mit den nächsten Ladungen. Bei fehlendem oder ungültigem externem SoC plant das Modul keine Ladepause. Der Energie Manager steuert weiter.
+
+**Teilladungen genügen.** Das Fahrzeug muss weder 80 % noch 100 % erreichen. Das Modul lernt auch beim manuellen Laden und bei wechselnder Ladeleistung. Die Ladeleistung und standardmässig auch der Ladestand stammen aus den im Energie Manager hinterlegten Variablen. Bei openWB Series2 verwendet das Modul zusätzlich den Energiezähler und den Steckerstatus der zugeordneten Wallbox. Fehlen ausreichende Zählerwerte, schätzt es die Ladeenergie aus dem Leistungsverlauf.
 
 - **Ab 5 Prozentpunkten** zeigt die Kachel eine erste Schätzung. Bei jedem neuen verwertbaren SoC-Wert wird sie aktualisiert. Ein nach unten korrigierter Startwert setzt die Schätzung für den betroffenen Messabschnitt zurück.
 - **Ab 10 Prozentpunkten** erscheint der laufende Vorgang unter **Gelernte Ladeprofile**, auch bei eingestecktem Fahrzeug und 0 W. Weitere Messungen aktualisieren denselben Vorgang. Bei der Zuordnung zu einem früheren Profil dient der aktuelle Vorgang nie als seine eigene Bestätigung.

@@ -71,6 +71,7 @@ class PVOptimierung extends IPSModule
         $this->RegisterPropertyInteger('ControlVariable', 0);
         $this->RegisterPropertyInteger('EnergyManagerInstance', 0);
         $this->RegisterPropertyInteger('WallboxSelection', 0);
+        $this->RegisterPropertyInteger('ExternalVehicleSoC', 0);
         $this->RegisterPropertyString('PurchaseTariffType', 'fixed');
         $this->RegisterPropertyString('PurchaseTariffInput', 'total');
         foreach (self::PURCHASE_PRICE_FIELDS as $field) {
@@ -253,6 +254,8 @@ class PVOptimierung extends IPSModule
                 foreach ($energy['wallboxes'] as $id => $wallbox) {
                     $element['options'][] = ['value' => $id, 'caption' => $wallbox['name']];
                 }
+            } elseif (($element['name'] ?? '') === 'VehicleSoCSettings') {
+                $element['visible'] = ($energy['configuredWallboxes'] ?? 0) > 0 || $this->ReadPropertyInteger('ExternalVehicleSoC') > 0;
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupStatus') {
                 $element['caption'] = $wallboxPauseSetup['message'];
                 $element['visible'] = $wallboxPauseSetup['message'] !== '';
@@ -520,7 +523,9 @@ class PVOptimierung extends IPSModule
         }
         if ($wallbox['socVariable'] <= 1 || !IPS_VariableExists($wallbox['socVariable'])
             || !in_array(IPS_GetVariable($wallbox['socVariable'])['VariableType'], [1, 2], true)) {
-            $issues[] = 'Wallbox-Ladepause · Im Energie Manager den Fahrzeug-Ladestand (%) zuordnen.';
+            $issues[] = $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
+                ? 'Wallbox-Ladepause · Externen Fahrzeug-SoC prüfen oder Auswahl löschen, um den Energie Manager zu verwenden.'
+                : 'Wallbox-Ladepause · Fahrzeug-SoC im Energie Manager oder als externe Variable zuordnen.';
         }
         if ($wallbox['plugVariable'] <= 1 || !IPS_VariableExists($wallbox['plugVariable']) || !is_bool($wallbox['plugged'])) {
             $issues[] = 'Wallbox-Ladepause · Die Wallbox-Zuordnung im Energie Manager und den erkannten Steckerstatus prüfen.';
@@ -1405,7 +1410,11 @@ class PVOptimierung extends IPSModule
 
     private function energy(): array
     {
-        return EnergyManager::read($this->ReadPropertyInteger('EnergyManagerInstance'));
+        return EnergyManager::read(
+            $this->ReadPropertyInteger('EnergyManagerInstance'),
+            $this->ReadPropertyInteger('WallboxSelection'),
+            $this->ReadPropertyInteger('ExternalVehicleSoC')
+        );
     }
 
     private function batteryHistory(array $batteries, array $series): ?array
@@ -2712,7 +2721,8 @@ class PVOptimierung extends IPSModule
             'estimates' => $profiles,
             'learningStatus' => match (true) {
                 $waitingSoc => 'Warte auf aktuellen Ladestand',
-                $socVariable <= 0 => 'Fahrzeug-SoC im Energie Manager fehlt.',
+                $socVariable <= 0 => $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
+                    ? 'Externe SoC-Variable prüfen.' : 'Fahrzeug-SoC im Energie Manager fehlt.',
                 $estimate['ambiguous'] ?? false => 'Mehrere Ladeprofile passen zum aktuellen SoC-Verlauf.',
                 $estimate !== null, $plugged === false => '',
                 default => 'Erste Schätzung ab 5 Prozentpunkten Ladestandsanstieg.',

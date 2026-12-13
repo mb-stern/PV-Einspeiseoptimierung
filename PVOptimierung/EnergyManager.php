@@ -12,7 +12,7 @@ final class EnergyManager
     public const LOAD_ACTIVE = 2;
     private const POWER_PRICE = '{9354E28B-4E62-AEE5-8F88-BECA9F3F4F8F}';
 
-    public static function read(int $instance): array
+    public static function read(int $instance, int $wallboxSelection = 0, int $externalSoc = 0): array
     {
         $settings = self::settings($instance, self::MODULE_ID);
         if ($settings === null) {
@@ -109,7 +109,6 @@ final class EnergyManager
                             'minimumPower' => 230.0 * (float) ($row['MinChargingCurrent'] ?? 0) * (int) ($row['Phases'] ?? 0),
                             'maximumPower' => 230.0 * (float) ($row['MaxChargingCurrent'] ?? 0) * (int) ($row['Phases'] ?? 0),
                         ];
-                        $wallboxes[$mode] += self::vehicleChargeState($wallboxes[$mode]['socVariable'], $wallboxes[$mode]['plugVariable']);
                         $switching = $row['Switching'] ?? false;
                         $loads[$mode]['surplusMinimum'] = $switching
                             ? 230.0 * (float) ($row['MinChargingCurrent'] ?? 0) : $wallboxes[$mode]['minimumPower'];
@@ -125,6 +124,17 @@ final class EnergyManager
             }
         }
 
+        if ($wallboxSelection === 0 && count($wallboxes) === 1) {
+            $wallboxSelection = array_key_first($wallboxes);
+        }
+        if ($externalSoc > 0 && isset($wallboxes[$wallboxSelection])) {
+            // Never mix the external history with the wallbox's calculated SoC.
+            $wallboxes[$wallboxSelection]['socVariable'] = IPS_VariableExists($externalSoc)
+                && in_array(IPS_GetVariable($externalSoc)['VariableType'], [1, 2], true) ? $externalSoc : 0;
+        }
+        foreach ($wallboxes as $mode => $box) {
+            $wallboxes[$mode] += self::vehicleChargeState($box['socVariable'], $box['plugVariable']);
+        }
         $plannedLoadVariable = self::ident($instance, 'UsedPower');
         return [
             'available' => true,
