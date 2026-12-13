@@ -17,7 +17,7 @@
                     ]
                 },
                 {"type": "Label", "name": "WallboxPauseSetupStatus", "caption": "", "visible": false},
-                {"type": "Button", "name": "WallboxPauseSetupButton", "caption": "Ladepause im Energie Manager einrichten", "onClick": "echo PVOPT_InstallWallboxPauseCondition($id, (int) $EnergyManagerInstance, (int) ($WallboxSelection ?? 0));", "link": false, "visible": false}
+                {"type": "Button", "name": "WallboxPauseSetupButton", "caption": "Ladepause im Energie Manager einrichten", "confirm": "Die Bedingung «Wallbox-Ladepause ist Aus» zur gewählten Wallbox im Energie Manager hinzufügen und die Änderung dort speichern?", "onClick": "echo PVOPT_InstallWallboxPauseCondition($id, (int) $EnergyManagerInstance, (int) ($WallboxSelection ?? 0));", "link": false, "visible": false}
             ]
         },
         {
@@ -688,6 +688,7 @@
             "type": "RowLayout",
             "items": [
                 {"type": "Button", "caption": "Konfiguration prüfen", "onClick": "echo PVOPT_CheckConfiguration($id);", "link": false},
+                {"type": "Button", "name": "EnableArchiveButton", "caption": "Fehlende Archivaufzeichnungen aktivieren", "visible": false, "confirm": "Die bei der letzten Prüfung aufgeführten Aufzeichnungen im Symcon-Archiv aktivieren?", "onClick": "echo PVOPT_EnableMissingLogging($id);", "link": false},
                 {"type": "Button", "caption": "Geräte testen", "onClick": "echo PVOPT_TestConfiguredDevices($id);", "link": false}
             ]
         }

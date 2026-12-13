@@ -16,28 +16,6 @@ final class ArchiveHistory
         return IPS_GetInstanceListByModuleID(self::MODULE_ID)[0] ?? 0;
     }
 
-    public static function enableLogging(int $archive, array $ids, ?int $excludedOwner = null, bool $allowBoolean = false): bool
-    {
-        if ($archive <= 0) {
-            return false;
-        }
-        $types = $excludedOwner === null || $allowBoolean ? [0, 1, 2] : [1, 2];
-        $success = true;
-        foreach (array_unique($ids) as $id) {
-            try {
-                if ($id > 0 && IPS_VariableExists($id) && !@AC_GetLoggingStatus($archive, $id)
-                    && ($excludedOwner === null || IPS_GetParent($id) !== $excludedOwner)
-                    && in_array(IPS_GetVariable($id)['VariableType'], $types, true)
-                    && !@AC_SetLoggingStatus($archive, $id, true)) {
-                    $success = false;
-                }
-            } catch (\Throwable) {
-                $success = false;
-            }
-        }
-        return $success;
-    }
-
     public static function recentReadings(int $archive, int $id, int $from, int $to): array
     {
         if ($archive <= 0 || $id <= 0 || !IPS_VariableExists($id) || !@AC_GetLoggingStatus($archive, $id)) {

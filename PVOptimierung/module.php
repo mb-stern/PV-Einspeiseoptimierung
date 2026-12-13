@@ -118,13 +118,9 @@ class PVOptimierung extends IPSModule
         parent::ApplyChanges();
         $this->writeWallboxPause(null, time());
         $this->SetBuffer('ArchiveCharts', '');
-        $this->SetBuffer('ArchiveLogging', '');
+        $this->SetBuffer('ArchiveSelection', '');
         $this->SetBuffer('VehicleLearning', '');
         $this->removeObsoleteForecastVariables();
-        $legacyProfit = EnergyManager::ident($this->InstanceID, 'ProjectedStorageProfit');
-        if ($legacyProfit > 0 && IPS_VariableExists($legacyProfit) && !IPS_GetObject($legacyProfit)['ObjectIsHidden']) {
-            IPS_SetHidden($legacyProfit, true);
-        }
         $this->SetVisualizationType(defined('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN') ? INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN : 1);
         $this->SetTimerInterval('Update', self::UPDATE_INTERVAL);
         if (IPS_GetKernelRunlevel() === KR_READY) {
@@ -338,35 +334,102 @@ class PVOptimierung extends IPSModule
     public function CheckConfiguration(): string
     {
         $state = json_decode($this->ReadAttributeString('State'), true) ?? [];
-        $issues = $this->configurationIssues($this->energy(), $state['exchange'] ?? []);
-        $configuration = $issues === [] ? 'Die gespeicherte Konfiguration ist vollständig.' : implode("\n", $issues);
-        $archiveStatus = $this->archiveStatus();
-        return $archiveStatus === null ? $configuration : $configuration . "\n\n" . $archiveStatus;
+        $energy = $this->energy();
+        $issues = $this->configurationIssues($energy, $state['exchange'] ?? []);
+        $report = $this->archiveReport($energy);
+        $this->showArchiveAction($report);
+        if ($issues === [] && $report['missing'] === [] && $report['errors'] === []) {
+            $issues[] = 'Die gespeicherte Konfiguration ist vollständig.';
+        }
+        return trim(implode("\n", $issues) . "\n\n" . $report['message']);
     }
 
-    private function archiveStatus(): ?string
+    private function historyIds(array $energy, ?array $wallbox): array
+    {
+        return [
+            ...array_keys($energy['gridMeters']), ...array_column($energy['batteries'], 'levelVariable'),
+            $wallbox['powerVariable'] ?? 0, $wallbox['socVariable'] ?? 0, $wallbox['plugVariable'] ?? 0,
+        ];
+    }
+
+    private function archiveReport(array $energy): array
     {
         $archive = ArchiveHistory::instance();
         if ($archive <= 0) {
-            return 'Symcon-Archiv · Keine Archive-Control-Instanz verfügbar.';
+            $message = 'Symcon-Archiv · Keine Archive-Control-Instanz verfügbar.';
+            return ['archive' => 0, 'missing' => [], 'errors' => [$message], 'message' => $message];
         }
+        $wallbox = $this->selectedWallbox($energy);
+        $sources = [...array_keys($this->configuredForecastMeters($energy)), ...$this->historyIds($energy, $wallbox),
+            $wallbox['energyVariable'] ?? 0];
         $outputs = $this->archivedOutputIds();
-        if ($outputs === []) {
-            return null;
-        }
-        $missing = [];
-        foreach ($outputs as $id) {
+        $missing = $errors = [];
+        $active = 0;
+        foreach (array_unique([...$outputs, ...$sources]) as $id) {
+            if ($id <= 0 || !IPS_VariableExists($id)) {
+                continue;
+            }
             try {
-                if (@AC_GetLoggingStatus($archive, $id)) {
-                    continue;
+                if (!in_array($id, $outputs, true)) {
+                    $types = $id === ($wallbox['plugVariable'] ?? 0) ? [0, 1, 2] : [1, 2];
+                    if (IPS_GetParent($id) === $this->InstanceID || !in_array(IPS_GetVariable($id)['VariableType'], $types, true)) {
+                        continue;
+                    }
+                }
+                if (AC_GetLoggingStatus($archive, $id)) {
+                    ++$active;
+                } else {
+                    $missing[$id] = IPS_GetName(IPS_GetParent($id)) . ' · ' . IPS_GetName($id) . ' (#' . $id . ')';
                 }
             } catch (Throwable) {
-                return 'Symcon-Archiv · Aufzeichnungsstatus konnte nicht gelesen werden.';
+                $errors[] = 'Archivstatus für #' . $id . ' konnte nicht gelesen werden.';
             }
-            $missing[] = IPS_GetName($id);
         }
-        $status = sprintf('Symcon-Archiv · %d von %d Modulvariablen werden aufgezeichnet.', count($outputs) - count($missing), count($outputs));
-        return $missing === [] ? $status : $status . "\n" . 'Aufzeichnung fehlt bei ' . implode(', ', $missing) . '.';
+        ksort($missing);
+        $message = sprintf('Symcon-Archiv · %d von %d Aufzeichnungen aktiv.', $active, $active + count($missing) + count($errors));
+        if ($missing !== []) {
+            $message .= "\nAufzeichnung fehlt bei\n• " . implode("\n• ", $missing)
+                . "\n\nFür vollständige Verläufe und Auswertungen «Fehlende Archivaufzeichnungen aktivieren» wählen.";
+        }
+        return compact('archive', 'missing', 'errors') + ['message' => implode("\n", [$message, ...$errors])];
+    }
+
+    private function showArchiveAction(array $report): void
+    {
+        $missing = $report['missing'];
+        $this->SetBuffer('ArchiveSelection', $missing === [] ? '' : json_encode([$report['archive'], array_keys($missing)], JSON_THROW_ON_ERROR));
+        if ($missing !== []) {
+            $this->UpdateFormField('EnableArchiveButton', 'confirm',
+                "Diese Variablen ab jetzt im Symcon-Archiv aufzeichnen? Bestehende Aufzeichnungen bleiben unverändert.\n• "
+                . implode("\n• ", $missing));
+        }
+        $this->UpdateFormField('EnableArchiveButton', 'visible', $missing !== []);
+    }
+
+    public function EnableMissingLogging(): string
+    {
+        $selection = json_decode($this->GetBuffer('ArchiveSelection'), true);
+        $report = $this->archiveReport($this->energy());
+        $archive = $report['archive'];
+        if ($selection !== [$archive, array_keys($report['missing'])]) {
+            $this->showArchiveAction($report);
+            return "Auswahl geändert. Keine Aufzeichnung aktiviert.\n" . $report['message'];
+        }
+        $this->SetBuffer('ArchiveSelection', '');
+        foreach (array_keys($report['missing']) as $id) {
+            try {
+                if (!AC_GetLoggingStatus($archive, $id)) {
+                    AC_SetLoggingStatus($archive, $id, true);
+                }
+            } catch (Throwable $error) {
+                $this->SendDebug('Archiv #' . $id, $error->getMessage(), 0);
+            }
+        }
+        $this->SetBuffer('ArchiveCharts', '');
+        $this->SetBuffer('VehicleLearning', '');
+        $result = $this->archiveReport($this->energy());
+        $this->showArchiveAction($result);
+        return $result['message'];
     }
 
     private function archivedOutputIds(): array
@@ -379,26 +442,6 @@ class PVOptimierung extends IPSModule
             }
         }
         return $ids;
-    }
-
-    private function configureArchiveLogging(int $archive, array $sources, int $now, int $plug = 0): void
-    {
-        if ($archive <= 0) {
-            return;
-        }
-        $sources = array_values(array_unique(array_filter($sources, static fn(int $id): bool => $id > 0)));
-        sort($sources);
-        $key = $archive . ':' . $plug . ':' . implode(',', $sources);
-        $state = json_decode($this->GetBuffer('ArchiveLogging'), true) ?? [];
-        if (($state['key'] ?? null) === $key && ($state['ready'] || $now - $state['attempt'] < 300)) {
-            return;
-        }
-        $external = ArchiveHistory::enableLogging($archive, $sources, $this->InstanceID);
-        $plugLogging = $plug === 0 || ArchiveHistory::enableLogging($archive, [$plug], $this->InstanceID, true);
-        $outputs = ArchiveHistory::enableLogging($archive, $this->archivedOutputIds());
-        $this->SetBuffer('ArchiveLogging', json_encode([
-            'key' => $key, 'attempt' => $now, 'ready' => $external && $plugLogging && $outputs,
-        ], JSON_THROW_ON_ERROR));
     }
 
     private function configurationIssues(array $energy, array $exchange): array
@@ -1728,11 +1771,7 @@ class PVOptimierung extends IPSModule
         $manual = $this->manualControls($now);
         $manualPV = $manual['pv'] ?? null;
         $wallbox = $this->selectedWallbox($energy);
-        $plugVariable = $wallbox['plugVariable'] ?? 0;
-        $historyIds = [
-            ...array_keys($energy['gridMeters']), ...array_column($energy['batteries'], 'levelVariable'),
-            $wallbox['powerVariable'] ?? 0, $wallbox['socVariable'] ?? 0, $plugVariable,
-        ];
+        $historyIds = $this->historyIds($energy, $wallbox);
         $archiveID = ArchiveHistory::instance();
         $archiveCache = json_decode($this->GetBuffer('ArchiveCharts'), true) ?? [];
         $archive = $archiveCache['history'] ?? [];
@@ -1836,7 +1875,6 @@ class PVOptimierung extends IPSModule
         $details = array_map(static fn(array $plant): string => $plant['name'] . ' · ' . $plant['status'], $plantReadings);
         $this->SetValue('ControlStatus', implode("\n", [$status !== '' ? $status : 'PV-Automatik aus', ...$details]));
         $this->SetValue('IntegrationStatus', implode("\n", array_filter([$batteryStatus, $wallboxStatus, $wallboxNotice, ...$loadStatuses])));
-        $this->configureArchiveLogging($archiveID, [...array_keys($meters), ...$historyIds, $wallbox['energyVariable'] ?? 0], $now, $plugVariable);
         $this->publishPurchasePrices($purchaseEnabled, $purchasePrices);
         $this->updateTile([
             'now' => $now,
