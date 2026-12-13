@@ -83,7 +83,6 @@ class PVEinspeiseoptimierung extends IPSModule
         $this->RegisterPropertyString('OffPeakStart', '22:00');
         $this->RegisterPropertyString('OffPeakEnd', '06:00');
         $this->RegisterPropertyBoolean('OffPeakWeekends', false);
-        $this->RegisterPropertyBoolean('ForecastPushEnabled', true);
         $this->RegisterPropertyString('PeakPushVisualizations', '[]');
 
         $this->RegisterAttributeString('State', '{}');
@@ -200,6 +199,21 @@ class PVEinspeiseoptimierung extends IPSModule
         if ($legacy > 0 && !isset($config['PeakPushVisualizations'])) {
             $config['PeakPushVisualizations'] = json_encode([['Instance' => $legacy, 'Enabled' => true]], JSON_THROW_ON_ERROR);
         }
+        // Carry the former master switch into existing rows only.
+        if (!($config['ForecastPushEnabled'] ?? true)) {
+            $targets = json_decode($config['PeakPushVisualizations'] ?? '[]', true);
+            if (is_array($targets) && $targets !== []) {
+                foreach ($targets as &$target) {
+                    if (is_array($target)) {
+                        $target['Enabled'] = false;
+                    }
+                }
+                unset($target);
+                $config['PeakPushVisualizations'] = json_encode($targets, JSON_THROW_ON_ERROR);
+            }
+            unset($state['forecastPush']);
+        }
+        unset($config['ForecastPushEnabled']);
         $removedSettings = [
             'PeakPushVisualization', 'PeakPushEnabled', 'PeakPushHours', 'BatteryArbitrage', 'BatterySelection', 'Batteries', 'MinimumSalePrice',
             'MinimumBatteryMargin', 'HighPriceDifference', 'HighPriceDifferenceRappen', 'BatteryControlMode',
@@ -483,12 +497,9 @@ class PVEinspeiseoptimierung extends IPSModule
             $issues[] = $this->exchangeMessage($exchange, $currency);
         }
 
-        if ($this->ReadPropertyBoolean('ForecastPushEnabled')) {
-            $targets = $this->forecastPushTargets();
-            foreach ($targets as $target) {
-                if (!$this->forecastVisualizationAvailable($target)) {
-                    $issues[] = 'Unter Einspeisevergütung → Push-Hinweise die aktive Kachel-Visualisierung #' . $target . ' prüfen.';
-                }
+        foreach ($this->forecastPushTargets() as $target) {
+            if (!$this->forecastVisualizationAvailable($target)) {
+                $issues[] = 'Unter Einspeisevergütung → Push-Hinweise die Kachel-Visualisierung #' . $target . ' für Prognosekorrekturen prüfen.';
             }
         }
         $plants = PlantBindings::resolve(json_encode($this->plantSettings($energy), JSON_THROW_ON_ERROR), $this->InstanceID);
@@ -2027,7 +2038,7 @@ class PVEinspeiseoptimierung extends IPSModule
         $oldPercent = (float) ($previous['percent'] ?? 0);
         $newPercent = (float) ($correction['percent'] ?? 0);
         $targets = $this->forecastPushTargets();
-        if ($this->ReadPropertyBoolean('ForecastPushEnabled') && $targets !== []
+        if ($targets !== []
             && ($oldPercent !== $newPercent || ($newPercent !== 0.0 && ($previous['efficiency'] ?? null) != ($correction['efficiency'] ?? null)))) {
             $state['forecastPush'] = [
                 'text' => $change . ' · ' . $method,
@@ -2529,7 +2540,7 @@ class PVEinspeiseoptimierung extends IPSModule
     private function notifyForecastCorrection(array &$state, int $now): void
     {
         $notice = $state['forecastPush'] ?? null;
-        if ($notice === null || $notice['expires'] <= $now || !$this->ReadPropertyBoolean('ForecastPushEnabled')) {
+        if ($notice === null || $notice['expires'] <= $now) {
             unset($state['forecastPush']);
             return;
         }

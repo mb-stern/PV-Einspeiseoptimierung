@@ -92,8 +92,7 @@
                     "type": "ExpansionPanel",
                     "caption": "Optional · Push-Hinweise",
                     "items": [
-                        {"type": "CheckBox", "name": "ForecastPushEnabled", "caption": "Über angewendete Prognosekorrekturen informieren"},
-                        {"type": "Label", "caption": "Symcon sendet den Hinweis an alle Geräte, die in der jeweiligen Kachel-Visualisierung unter «Benachrichtigungen» für Push aktiviert sind."},
+                        {"type": "Label", "caption": "Wähle pro Visualisierung, welche Hinweise du erhalten möchtest. Symcon sendet sie an alle dort unter «Benachrichtigungen» für Push aktivierten Geräte."},
                         {
                             "type": "List",
                             "name": "PeakPushVisualizations",
@@ -104,7 +103,7 @@
                             "multiAdd": true,
                             "columns": [
                                 {"name": "Instance", "caption": "Kachel-Visualisierung", "width": "auto", "add": 0, "save": true, "edit": {"type": "SelectInstance", "validModules": ["{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}"]}},
-                                {"name": "Enabled", "caption": "Aktiv", "width": "90px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
+                                {"name": "Enabled", "caption": "Prognosekorrektur", "width": "180px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
                             ],
                             "values": []
                         }
