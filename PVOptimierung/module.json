@@ -4,9 +4,9 @@
     "type": 3,
     "vendor": "",
     "aliases": [
-        "PV-Optimierung"
+        "PV-Einspeiseoptimierung"
     ],
-    "url": "https://github.com/mb-stern/PV-Optimierung",
+    "url": "https://github.com/mb-stern/PV-Einspeiseoptimierung",
     "parentRequirements": [],
     "childRequirements": [],
     "implemented": [],

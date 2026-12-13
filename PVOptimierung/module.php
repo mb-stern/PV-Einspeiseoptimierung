@@ -397,7 +397,7 @@ class PVOptimierung extends IPSModule
         ksort($missing);
         $message = sprintf('Symcon-Archiv · %d von %d Aufzeichnungen aktiv.', $active, $active + count($missing) + count($external) + count($errors));
         if ($missing !== []) {
-            $message .= "\n\nPV-Optimierung · Fehlende Aufzeichnungen\n• " . implode("\n• ", $missing)
+            $message .= "\n\nPV-Einspeiseoptimierung · Fehlende Aufzeichnungen\n• " . implode("\n• ", $missing)
                 . "\nZum Aktivieren «Eigene Modulvariablen aufzeichnen» wählen.";
         }
         if ($external !== []) {
@@ -413,7 +413,7 @@ class PVOptimierung extends IPSModule
         $this->SetBuffer('ArchiveSelection', $missing === [] ? '' : json_encode([$report['archive'], array_keys($missing)], JSON_THROW_ON_ERROR));
         if ($missing !== []) {
             $this->UpdateFormField('EnableArchiveButton', 'confirm',
-                "Diese Variablen der PV-Optimierung ab jetzt aufzeichnen? Externe Quellen und bestehende Aufzeichnungen bleiben unverändert.\n• "
+                "Diese Variablen der PV-Einspeiseoptimierung ab jetzt aufzeichnen? Externe Quellen und bestehende Aufzeichnungen bleiben unverändert.\n• "
                 . implode("\n• ", $missing));
         }
         $this->UpdateFormField('EnableArchiveButton', 'visible', $missing !== []);
@@ -760,12 +760,12 @@ class PVOptimierung extends IPSModule
             return;
         }
         if (!is_bool($Value)) {
-            throw new InvalidArgumentException('Ungültige Aktion für die PV-Optimierung.');
+            throw new InvalidArgumentException('Ungültige Aktion für die PV-Einspeiseoptimierung.');
         }
         match ($Ident) {
             'SetAutomaticControl' => $this->SetAutomaticControl($Value),
             'SetWallboxControl' => $this->SetWallboxControl($Value),
-            default => throw new InvalidArgumentException('Ungültige Aktion für die PV-Optimierung.'),
+            default => throw new InvalidArgumentException('Ungültige Aktion für die PV-Einspeiseoptimierung.'),
         };
     }
 
@@ -812,7 +812,7 @@ class PVOptimierung extends IPSModule
     {
         $lock = $this->updateLock();
         if (!IPS_SemaphoreEnter($lock, 5000)) {
-            throw new RuntimeException('Die PV-Optimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
+            throw new RuntimeException('Die PV-Einspeiseoptimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
         }
         try {
             $changed = $this->ReadAttributeBoolean('WallboxControl') !== $enabled;
@@ -838,7 +838,7 @@ class PVOptimierung extends IPSModule
     {
         $lock = $this->updateLock();
         if (!IPS_SemaphoreEnter($lock, 5000)) {
-            throw new RuntimeException('Die PV-Optimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
+            throw new RuntimeException('Die PV-Einspeiseoptimierung aktualisiert ihre Daten. Bitte erneut versuchen.');
         }
         try {
             $changed = $this->automaticControlEnabled() !== $enabled;
@@ -1428,7 +1428,7 @@ class PVOptimierung extends IPSModule
             throw new RuntimeException('Im Energie Manager unter Energiepreise die Marktdaten des Symcon-Strompreis-Moduls auswählen.');
         }
         if (IPS_GetParent($market) === $this->InstanceID) {
-            throw new RuntimeException('Im Energie Manager sind die Bezugspreise der PV-Optimierung ausgewählt. Dort die Marktdaten des Symcon-Strompreis-Moduls auswählen.');
+            throw new RuntimeException('Im Energie Manager sind die Bezugspreise der PV-Einspeiseoptimierung ausgewählt. Dort die Marktdaten des Symcon-Strompreis-Moduls auswählen.');
         }
         return EnergyManager::prices($market);
     }
@@ -3452,7 +3452,7 @@ class PVOptimierung extends IPSModule
         }
         if ($enableLimit && $control !== [] && !isset($control['switchRestoreAttempt'])
             && (!($control['switchWasOff'] ?? false) || ($control['switchConfirmed'] ?? false))) {
-            return 'Einspeisebegrenzung wurde ausserhalb der PV-Optimierung ausgeschaltet';
+            return 'Einspeisebegrenzung wurde ausserhalb der PV-Einspeiseoptimierung ausgeschaltet';
         }
         if ($guard !== null && !$enableLimit && isset($control['switchAttempt'])
             && !isset($control['switchRestoreAttempt']) && !($control['switchConfirmed'] ?? false)) {

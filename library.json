@@ -1,8 +1,8 @@
 {
     "id": "{A014A195-0B9E-4F51-9736-BC687BB4C323}",
     "author": "mb-stern",
-    "name": "PV-Optimierung",
-    "url": "https://github.com/mb-stern/PV-Optimierung",
+    "name": "PV-Einspeiseoptimierung",
+    "url": "https://github.com/mb-stern/PV-Einspeiseoptimierung",
     "compatibility": {
         "version": "8.0"
     },

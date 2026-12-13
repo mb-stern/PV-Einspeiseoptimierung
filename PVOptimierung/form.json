@@ -682,7 +682,7 @@
             "type": "RowLayout",
             "items": [
                 {"type": "Button", "caption": "Konfiguration prüfen", "onClick": "echo PVOPT_CheckConfiguration($id);", "link": false},
-                {"type": "Button", "name": "EnableArchiveButton", "caption": "Eigene Modulvariablen aufzeichnen", "visible": false, "confirm": "Die aufgeführten Variablen der PV-Optimierung im Symcon-Archiv aufzeichnen? Externe Quellen bleiben unverändert.", "onClick": "echo PVOPT_EnableMissingLogging($id);", "link": false},
+                {"type": "Button", "name": "EnableArchiveButton", "caption": "Eigene Modulvariablen aufzeichnen", "visible": false, "confirm": "Die aufgeführten Variablen der PV-Einspeiseoptimierung im Symcon-Archiv aufzeichnen? Externe Quellen bleiben unverändert.", "onClick": "echo PVOPT_EnableMissingLogging($id);", "link": false},
                 {"type": "Button", "caption": "Geräte testen", "onClick": "echo PVOPT_TestConfiguredDevices($id);", "link": false}
             ]
         }

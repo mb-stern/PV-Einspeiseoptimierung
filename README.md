@@ -1,12 +1,12 @@
-# PV-Optimierung für IP-Symcon
+# PV-Einspeiseoptimierung
 
-**Ziel des PV-Optimierers ist es, Kosten durch negative Einspeisevergütungen möglichst zu vermeiden.** Wenn die Einspeisung ins Netz Geld kostet, soll der Solarstrom zuerst im eigenen Haus oder zum Laden des Autos genutzt werden. Erst wenn danach noch Überschuss ins Netz fliesst, begrenzt der PV-Optimierer die Wechselrichter.
+**Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden.** Zuerst verteilt der Energie Manager den Solarstrom nach deinen Verbraucherprioritäten. Fliesst danach noch zu viel Strom ins Netz, kann das Modul die Wechselrichter vorübergehend begrenzen.
 
-Damit ergänzt der PV-Optimierer den Symcon Energie Manager um die Planung und Regelung nach der Einspeisevergütung. Der Energie Manager entscheidet weiterhin, welche Verbraucher wann und mit welcher Leistung laufen.
+Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
 
-## Was fügt der PV-Optimierer hinzu?
+## Zusammenspiel mit dem Energie Manager
 
-| Funktion | Aufgabe des PV-Optimierers | Aufgabe des Energie Managers |
+| Funktion | Aufgabe der PV-Einspeiseoptimierung | Aufgabe des Energie Managers |
 | --- | --- | --- |
 | PV-Abregelung | Bei negativer Vergütung den verbleibenden Überschuss durch Eingriffe an den Wechselrichtern begrenzen. | Den Überschuss zuerst nach den eingestellten Verbraucherprioritäten verteilen. |
 | Verdeckter Überschuss | Vor dem nächsten negativen Preisintervall eine aktive Begrenzung kurz aufheben, damit zusätzlich verfügbare Solarleistung sichtbar wird. | Erneut prüfen, ob z. B. Heizstäbe oder die Wallbox Leistung aufnehmen können. |
@@ -18,8 +18,8 @@ Das **Protokoll** der Kachel zeigt Eingriffe und Rückgaben, manuelle Wechsel de
 
 ## In fünf Schritten einrichten
 
-1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Optimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Optimierung** anlegen.
-2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. Im PV-Optimierer auf **Energie Manager finden** klicken und die Auswahl übernehmen.
+1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Einspeiseoptimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Einspeiseoptimierung** anlegen.
+2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. Entscheidend ist die Vergütung nach allen Zu- und Abschlägen.
 4. **Gewünschte Funktionen einrichten.**
    - **PV-Abregelung** – **PV-Anlagen finden** erscheint nur, wenn im Energie Manager oder unter den GoodWe- und Hoymiles/OpenDTU-Instanzen weitere Anlagen verfügbar sind. Der Button ergänzt sie am Listenende. Einträge prüfen, Grenzwerte festlegen und die Zeilen in die gewünschte Reihenfolge ziehen. Die oberste steuerbare Anlage wird zuerst begrenzt.
