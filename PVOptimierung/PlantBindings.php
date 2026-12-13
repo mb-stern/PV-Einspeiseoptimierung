@@ -19,16 +19,48 @@ final class PlantBindings
             && IPS_GetInstance($instance)['ModuleInfo']['ModuleID'] === self::GOODWE;
     }
 
-    public static function discover(): array
+    public static function missingPlants(array $rows, array $managerPlants, int $owner): array
     {
-        $instances = [];
-        foreach ([self::GOODWE => 'GoodWe', self::HOYMILES_OPENDTU => 'Hoymiles OpenDTU'] as $module => $label) {
-            foreach (IPS_GetInstanceListByModuleID($module) as $id) {
-                $instances[] = $label . ' · ' . IPS_GetLocation($id) . ' (#' . $id . ')';
+        $used = $instances = [];
+        foreach ($rows as $row) {
+            $used[(int) ($row['Power'] ?? 0)] = true;
+            $instances[(int) ($row['Instance'] ?? 0)] = true;
+        }
+        unset($used[0]);
+        $candidates = [];
+        foreach ($managerPlants as $plant) {
+            $power = (int) ($plant['VariableID'] ?? 0);
+            if (self::externalVariable($power, $owner)) {
+                $candidates[$power] = IPS_GetParent($power);
             }
         }
-        sort($instances, SORT_NATURAL | SORT_FLAG_CASE);
-        return $instances;
+        foreach (self::NATIVE as $module => $settings) {
+            foreach (IPS_GetInstanceListByModuleID($module) as $instance) {
+                $power = self::find($instance, $settings['idents']['power']);
+                if (self::externalVariable($power, $owner)) {
+                    $candidates[$power] = $instance;
+                }
+            }
+        }
+        $missing = [];
+        foreach ($candidates as $power => $parent) {
+            if (isset($used[$power]) || !in_array(IPS_GetVariable($power)['VariableType'], [1, 2], true)) {
+                continue;
+            }
+            $instance = $parent > 0 && IPS_InstanceExists($parent) ? $parent : 0;
+            $native = self::native($instance);
+            // Generic meters may share a parent. A known inverter represents a single plant.
+            if ($native !== null) {
+                if (isset($instances[$instance]) || isset($used[$native['variables']['power']['id']])) {
+                    continue;
+                }
+                $instances[$instance] = true;
+            }
+            $missing[] = ['Instance' => $instance, 'Mode' => 'monitor', 'Power' => $power,
+                'PowerAuto' => $native !== null && $power === $native['variables']['power']['id'],
+                'Unit' => 'w', 'Target' => 0, 'Guard' => 0, 'ProductionLimit' => 'fixed', 'Restricted' => -1];
+        }
+        return $missing;
     }
 
     public static function native(int $instance): ?array

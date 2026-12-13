@@ -249,13 +249,7 @@
                 ],
                 "values": []
             },
-            {
-                "type": "RowLayout",
-                "items": [
-                    {"type": "Button", "caption": "PV-Anlagen aus dem Energie Manager übernehmen", "link": false, "onClick": "echo PVOPT_ImportEnergyManagerPlants($id);"},
-                    {"type": "Button", "caption": "Unterstützte Wechselrichter finden", "link": false, "onClick": "echo PVOPT_FindSupportedPlants($id);"}
-                ]
-            }
+            {"type": "Button", "name": "FindPlantsButton", "caption": "PV-Anlagen finden", "link": false, "visible": false}
             ]
         },
         {

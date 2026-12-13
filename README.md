@@ -20,7 +20,7 @@ Damit ergänzt der PV-Optimierer den Symcon Energie Manager um die Planung und R
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. Im PV-Optimierer auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. Entscheidend ist die Vergütung nach allen Zu- und Abschlägen.
 4. **Gewünschte Funktionen einrichten.**
-   - **PV-Abregelung** – Anlagen übernehmen, Grenzwerte festlegen und die Zeilen in die gewünschte Reihenfolge ziehen. Die oberste steuerbare Anlage wird zuerst begrenzt. GoodWe und Hoymiles/OpenDTU werden automatisch erkannt.
+   - **PV-Abregelung** – **PV-Anlagen finden** erscheint nur, wenn im Energie Manager oder unter den GoodWe- und Hoymiles/OpenDTU-Instanzen weitere Anlagen verfügbar sind. Der Button ergänzt sie am Listenende. Einträge prüfen, Grenzwerte festlegen und die Zeilen in die gewünschte Reihenfolge ziehen. Die oberste steuerbare Anlage wird zuerst begrenzt.
    - **Wallbox-Ladepause** – Wallbox im Energie Manager auf **Automatisch** stellen, eine stündliche Solarprognose einrichten und bei Bedarf **Ladepause im Energie Manager einrichten** anklicken.
 5. **Prüfen und einschalten.** Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Fehlen eigene Aufzeichnungen, erscheint **Eigene Modulvariablen aufzeichnen**. Die Liste prüfen und bestätigen. Fehlende externe Aufzeichnungen nennt die Prüfung mit Name und ID. Diese bei Bedarf direkt im Symcon-Archiv aktivieren. Die gewünschten Automatiken in der Kachel einschalten.
 

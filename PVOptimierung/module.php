@@ -243,6 +243,9 @@ class PVOptimierung extends IPSModule
         $exchange = $state['exchange'] ?? [];
         $currency = $this->ReadPropertyString('Currency');
         $wallboxPauseSetup = $this->wallboxPauseSetup($energy);
+        $plants = json_decode($this->ReadPropertyString('Plants'), true);
+        $plants = is_array($plants) ? array_values(array_filter($plants, 'is_array')) : [];
+        $collectPlants = '$rows = []; foreach ($Plants as $row) { $rows[] = $row; } ';
         foreach ($this->formFields($form['elements']) as &$element) {
             if (($element['name'] ?? '') === 'WallboxSelection') {
                 $element['visible'] = count($energy['wallboxes']) > 1 || $this->ReadPropertyInteger('WallboxSelection') !== 0;
@@ -258,9 +261,12 @@ class PVOptimierung extends IPSModule
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupButton') {
                 $element['visible'] = $wallboxPauseSetup['condition'] !== null;
             } elseif (($element['name'] ?? '') === 'Plants') {
-                $plants = json_decode($this->ReadPropertyString('Plants'), true);
-                $element['values'] = $this->plantFormRows(is_array($plants) ? array_values(array_filter($plants, 'is_array')) : []);
+                $element['values'] = $this->plantFormRows($plants);
+                $element['onAdd'] = $element['onDelete'] = $element['onEdit'] = $collectPlants . 'PVOPT_FindPlants($id, json_encode($rows), false);';
                 $element['form'] = 'return json_decode(PVOPT_GetPlantRowForm($id, (int) ($Plants["Instance"] ?? 0), $Plants["Mode"] ?? "monitor", (int) ($Plants["Power"] ?? 0), (bool) ($Plants["PowerAuto"] ?? false)), true);';
+            } elseif (($element['name'] ?? '') === 'FindPlantsButton') {
+                $element['visible'] = PlantBindings::missingPlants($plants, $energy['plants'], $this->InstanceID) !== [];
+                $element['onClick'] = $collectPlants . 'echo PVOPT_FindPlants($id, json_encode($rows), true);';
             } elseif (($element['name'] ?? '') === 'SolarForecasts') {
                 $element['values'] = $this->forecastRows();
                 $element['form'] = 'return json_decode(PVOPT_GetForecastRowForm($id, $SolarForecasts["Provider"] ?? "solcast", $SolarForecasts["LocationSource"] ?? "symcon", (bool) ($SolarForecasts["FetchDaylight"] ?? false)), true);';
@@ -898,12 +904,6 @@ class PVOptimierung extends IPSModule
         }
     }
 
-    public function FindSupportedPlants(): string
-    {
-        $instances = PlantBindings::discover();
-        return $instances === [] ? 'Keine GoodWe- oder Hoymiles-OpenDTU-Instanz gefunden.' : implode("\n", $instances);
-    }
-
     public function GetPlantRowForm(int $instance, string $mode, int $power, bool $automaticPower): string
     {
         $form = json_decode(file_get_contents(__DIR__ . '/form.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -1142,15 +1142,17 @@ class PVOptimierung extends IPSModule
         return $list === [] ? 'Keine PV-Anlagen oder Verbraucher zugeordnet.' : implode("\n", $list);
     }
 
-    public function ImportEnergyManagerPlants(): string
+    public function FindPlants(string $list, bool $append): string
     {
-        $energy = $this->energy();
-        $rows = $this->plantSettings($energy, true);
-        if ($energy['plants'] === [] || $rows === []) {
-            return 'Keine PV-Messvariablen im ausgewählten Energie Manager gefunden.';
+        $rows = json_decode($list, true, 512, JSON_THROW_ON_ERROR);
+        $missing = PlantBindings::missingPlants($rows, $this->energy()['plants'], $this->InstanceID);
+        if (!$append || $missing === []) {
+            $this->UpdateFormField('FindPlantsButton', 'visible', $missing !== []);
+            return $append ? 'Keine weiteren PV-Anlagen gefunden.' : '';
         }
-        $this->UpdateFormField('Plants', 'values', json_encode($this->plantFormRows($rows), JSON_THROW_ON_ERROR));
-        return 'Anlagenliste geladen. Geräteanbindung und Limits prüfen und speichern.';
+        $this->UpdateFormField('Plants', 'values', json_encode($this->plantFormRows([...$rows, ...$missing]), JSON_THROW_ON_ERROR));
+        $this->UpdateFormField('FindPlantsButton', 'visible', false);
+        return 'Neue Einträge am Listenende prüfen, bei Bedarf Abregelungsgrenzen festlegen und übernehmen.';
     }
 
     public function TestControl(string $scenario): string
@@ -2383,15 +2385,15 @@ class PVOptimierung extends IPSModule
         $this->WriteAttributeString('ForecastCalibration', json_encode((object) $current, JSON_THROW_ON_ERROR));
     }
 
-    private function plantSettings(array $energy, bool $merge = false): array
+    private function plantSettings(array $energy): array
     {
         $configuration = $this->ReadPropertyString('Plants');
         $decoded = json_decode($configuration, true);
         $rows = is_array($decoded) ? $decoded : [];
-        if ($rows !== [] && !$merge) {
+        if ($rows !== []) {
             return $rows;
         }
-        $used = array_column(PlantBindings::resolve($configuration, $this->InstanceID), 'power');
+        $used = [];
         foreach ($energy['plants'] as $plant) {
             $power = (int) ($plant['VariableID'] ?? 0);
             if ($power > 0 && !in_array($power, $used, true) && IPS_VariableExists($power) && IPS_GetParent($power) !== $this->InstanceID) {
