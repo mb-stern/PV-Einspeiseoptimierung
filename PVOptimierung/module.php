@@ -254,7 +254,7 @@ class PVOptimierung extends IPSModule
                 $element['visible'] = ($energy['configuredWallboxes'] ?? 0) > 0 || $this->ReadPropertyInteger('ExternalVehicleSoC') > 0;
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupStatus') {
                 $element['caption'] = $wallboxPauseSetup['message'];
-                $element['visible'] = $wallboxPauseSetup['message'] !== '';
+                $element['visible'] = $wallboxPauseSetup['condition'] !== null;
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupButton') {
                 $element['visible'] = $wallboxPauseSetup['condition'] !== null;
             } elseif (($element['name'] ?? '') === 'Plants') {
@@ -2623,6 +2623,8 @@ class PVOptimierung extends IPSModule
             $energy = EnergyManager::read($manager);
             $setup = $this->wallboxPauseSetup($energy);
             if ($setup['condition'] === null) {
+                $this->UpdateFormField('WallboxPauseSetupStatus', 'visible', false);
+                $this->UpdateFormField('WallboxPauseSetupButton', 'visible', false);
                 return $setup['message'] ?: 'Zuerst eine Wallbox im Energie Manager einrichten.';
             }
             if (IPS_HasChanges($manager)) {
@@ -2640,6 +2642,7 @@ class PVOptimierung extends IPSModule
             }
             $result = $this->wallboxPauseSetup(EnergyManager::read($manager));
             $this->UpdateFormField('WallboxPauseSetupStatus', 'caption', $result['message']);
+            $this->UpdateFormField('WallboxPauseSetupStatus', 'visible', $result['condition'] !== null);
             $this->UpdateFormField('WallboxPauseSetupButton', 'visible', $result['condition'] !== null);
             return $result['message'];
         } catch (Throwable $error) {
