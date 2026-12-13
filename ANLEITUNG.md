@@ -144,6 +144,7 @@ Die Kachel zeigt Ladeleistung, SoC und deren Verlauf aus dem Symcon-Archiv. Bei 
 
 - **Ab 5 Prozentpunkten** zeigt die Kachel eine erste Schätzung. Bei jedem neuen verwertbaren SoC-Wert wird sie aktualisiert. Ein nach unten korrigierter Startwert setzt die Schätzung für den betroffenen Messabschnitt zurück.
 - **Ab 10 Prozentpunkten** erscheint der laufende Vorgang unter **Gelernte Ladeprofile**, auch bei eingestecktem Fahrzeug und 0 W. Weitere Messungen aktualisieren denselben Vorgang. Bei der Zuordnung zu einem früheren Profil dient der aktuelle Vorgang nie als seine eigene Bestätigung.
+- **Bei verzögertem Ladestand** prüft das Modul nach zehn verwertbaren Prozentpunkten im selben Ladeabschnitt, ob der Anstieg zur geladenen Energie passt. Bei starken Abweichungen bleibt die Schätzung vorerst gleich. Holt der Ladestand innerhalb von 45 Minuten auf, wertet das Modul Energie und Ladestand ab dem letzten plausiblen Wertepaar gemeinsam aus.
 - **Bei Ladepausen** zählt das Modul verwertbare Messabschnitte zusammen, falls der Steckerstatus dieselbe Verbindung bestätigt. Sechs Prozentpunkte vor einer Pause und vier danach ergeben so einen Vorgang mit zehn Prozentpunkten. Bei Zählerlücken über 15 Minuten wird keine Energie über die Lücke hinweg geschätzt. Kleine Zählerrückgänge bis 20 Wh werden geglättet.
 - **Für die letzten 30 Tage** liest das Modul die Archivwerte in mehreren Abschnitten und fasst ähnliche Schätzungen zu Profilen zusammen. Die Kachel zeigt den Median je Profil. Bereits ausgewertete frühere Verbindungen werden zwischengespeichert.
 

@@ -833,10 +833,13 @@
             : event.end === event.start ? date(event.start) + ' ' + hour(event.start) : intervalLabel(event);
         const title = document.createElement('strong');
         title.textContent = event.device + ' · ' + event.action;
-        const status = document.createElement('span');
-        status.className = 'detail';
-        status.textContent = journalStatus[event.status] || '';
-        line.append(time, title, status);
+        line.append(time, title);
+        if (event.kind !== 'forecast' || event.status !== 'confirmed') {
+            const status = document.createElement('span');
+            status.className = 'detail';
+            status.textContent = journalStatus[event.status] || '';
+            line.append(status);
+        }
         summary.append(line);
 
         const context = document.createElement('dl');
@@ -863,7 +866,7 @@
         if (Number.isFinite(event.import)) add('Netzbezug beim Stellbefehl', display(event.import, 'W', 0));
         if (Number.isFinite(event.importLimit)) add('Bezugsgrenze', display(event.importLimit, 'W', 0));
         if (Number.isFinite(event.soc)) add('Speicher beim Start', display(event.soc, '%', 1));
-        if (event.feedbackAt) add('Stellwert bestätigt um', hour(event.feedbackAt));
+        if (event.feedbackAt && event.kind !== 'forecast') add('Stellwert bestätigt um', hour(event.feedbackAt));
         if (Number.isFinite(event.measured)) add('Gemessene Leistung um ' + hour(event.measuredAt), display(Math.abs(event.measured), 'W', 0));
         if (event.error) add('Rückmeldung', event.error);
         details.append(summary, context);

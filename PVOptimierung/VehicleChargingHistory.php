@@ -124,7 +124,19 @@ final class VehicleChargingHistory
                 if ($gain < 0) {
                     // A corrected start reading makes earlier gains in this charging session unreliable.
                     unset($totals[$session]);
-                } elseif ($time - $previous['time'] <= self::SOC_GAP && $kwh / $gain >= 0.025 && $kwh / $gain <= 3.0) {
+                } elseif ($time - $previous['time'] <= self::SOC_GAP) {
+                    $baseline = $totals[$session] ?? null;
+                    if ($baseline !== null && $baseline['points'] >= self::MINIMUM_PROFILE_SOC_GAIN) {
+                        // Keep both anchors until a delayed SoC catches up. Allow one point of rounding.
+                        $expected = $kwh * $baseline['points'] / $baseline['energy'];
+                        if ($expected > 1.5 * $gain + 1 || $gain > 1.5 * $expected + 1) {
+                            continue;
+                        }
+                    }
+                    if ($kwh / $gain < 0.025 || $kwh / $gain > 3.0) {
+                        $previous = $reading + ['soc' => (float) $soc, 'time' => $time];
+                        continue;
+                    }
                     $totals[$session] ??= ['points' => 0.0, 'energy' => 0.0, 'start' => $previous['time'], 'plug' => $reading['plug']];
                     $totals[$session]['points'] += $gain;
                     $totals[$session]['energy'] += $kwh;
