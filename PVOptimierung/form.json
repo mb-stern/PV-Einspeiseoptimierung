@@ -16,8 +16,7 @@
                         {"type": "Label", "caption": "Die Auswahl gilt für Anzeige, Ladeprofile und Ladepause. Der Energie Manager steuert weiterhin die Wallbox."}
                     ]
                 },
-                {"type": "Label", "name": "WallboxPauseSetupStatus", "caption": "", "visible": false},
-                {"type": "Button", "name": "WallboxPauseSetupButton", "caption": "Ladepause im Energie Manager einrichten", "confirm": "Die Bedingung «Wallbox-Ladepause ist Aus» zur gewählten Wallbox im Energie Manager hinzufügen und die Änderung dort speichern?", "onClick": "echo PVOPT_InstallWallboxPauseCondition($id, (int) $EnergyManagerInstance, (int) ($WallboxSelection ?? 0));", "link": false, "visible": false}
+                {"type": "Label", "name": "WallboxPauseSetupStatus", "caption": "", "visible": false}
             ]
         },
         {
