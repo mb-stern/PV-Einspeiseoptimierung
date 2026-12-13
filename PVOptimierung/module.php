@@ -71,6 +71,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterAttributeString('State', '{}');
         $this->RegisterAttributeString('ControlJournal', '{}');
         $this->RegisterAttributeString('Tile', '{}');
+        $this->RegisterAttributeBoolean('FeedInControl', true);
         $this->RegisterAttributeBoolean('WallboxControl', false);
         $this->RegisterAttributeString('PVControlOwnership', '{}');
 
@@ -81,16 +82,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterVariableBoolean('MaximumFeedInActive', 'Einspeisebegrenzung aktiv (§9)', [], 70);
         $this->RegisterVariableFloat('MarketPrice', 'Börsenpreis (EUR/MWh)', [], 10);
         $this->RegisterVariableFloat('Compensation', 'Vergütung pro kWh', [], 20);
-        $this->RegisterVariableString('CurrencyCode', 'Vergütungswährung', [], 30);
         $this->RegisterVariableBoolean('PriceAvailable', 'Aktuelle Vergütung verfügbar', [], 40);
         $this->RegisterVariableFloat('CurrentPower', 'PV-Leistung (kW)', [], 50);
         foreach (self::FORECAST_DAYS as [$day, $valueIdent, $position]) {
             $this->RegisterVariableFloat($valueIdent, 'Solarprognose ' . $day . ' (kWh)', [], $position);
         }
-        $this->RegisterVariableBoolean('FeedInRecommended', 'Einspeiseempfehlung', [], 80);
-        $this->RegisterVariableBoolean('RecommendationValid', 'Einspeiseempfehlung verfügbar', [], 90);
-        $this->RegisterVariableString('ControlStatus', 'Regelungsstatus', [], 100);
-        $this->RegisterVariableString('IntegrationStatus', 'Energie-Manager-Regelung', [], 120);
         $this->RegisterVariableBoolean('WallboxChargePause', 'Wallbox-Ladepause', [], 190);
         $this->RegisterTimer('Update', 0, 'PVOPT_Update($_IPS["TARGET"]);');
         $this->RegisterTimer('InputUpdate', 0, 'PVOPT_UpdateFromInput($_IPS["TARGET"]);');
@@ -105,7 +101,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->SetBuffer('ArchiveCharts', '');
         $this->SetBuffer('ArchiveSelection', '');
         $this->SetBuffer('VehicleLearning', '');
-        $this->removeObsoleteForecastVariables();
+        $this->removeObsoleteVariables();
         $this->SetVisualizationType(defined('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN') ? INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN : 1);
         $this->SetTimerInterval('Update', self::UPDATE_INTERVAL);
         if (IPS_GetKernelRunlevel() === KR_READY) {
@@ -115,16 +111,17 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
     }
 
-    private function removeObsoleteForecastVariables(): void
+    private function removeObsoleteVariables(): void
     {
-        $availability = ['TodayForecastAvailable', 'ForecastAvailable', 'DayAfterTomorrowForecastAvailable'];
+        $obsolete = ['CurrencyCode', 'FeedInRecommended', 'RecommendationValid', 'ControlStatus', 'IntegrationStatus',
+            'TodayForecastAvailable', 'ForecastAvailable', 'DayAfterTomorrowForecastAvailable'];
         $sourceVariable = '/^Forecast[a-f0-9]{20}Source[1-9][0-9]*(?:TodayForecast(?:Available)?|TomorrowForecast|ForecastAvailable|DayAfterTomorrowForecast(?:Available)?)$/D';
         foreach (IPS_GetChildrenIDs($this->InstanceID) as $id) {
             if (!IPS_VariableExists($id)) {
                 continue;
             }
             $ident = IPS_GetObject($id)['ObjectIdent'];
-            if (in_array($ident, $availability, true) || preg_match($sourceVariable, $ident)) {
+            if (in_array($ident, $obsolete, true) || preg_match($sourceVariable, $ident)) {
                 $this->UnregisterVariable($ident);
             }
         }
@@ -726,6 +723,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     {
         $tile = json_decode($this->ReadAttributeString('Tile'), true) ?? [];
         $tile['instanceId'] = $this->InstanceID;
+        $tile['feedInControl'] = $this->ReadAttributeBoolean('FeedInControl');
         $tile['wallboxControl'] = $this->ReadAttributeBoolean('WallboxControl');
         $payload = json_encode($tile, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
         return str_replace('__PV_INITIAL_DATA__', $payload, file_get_contents(__DIR__ . '/module.html'));
@@ -737,9 +735,17 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             throw new InvalidArgumentException('Ungültige Aktion für die PV-Einspeiseoptimierung.');
         }
         match ($Ident) {
+            'SetFeedInControl' => $this->setFeedInControl($Value),
             'SetWallboxControl' => $this->SetWallboxControl($Value),
             default => throw new InvalidArgumentException('Ungültige Aktion für die PV-Einspeiseoptimierung.'),
         };
+    }
+
+    private function setFeedInControl(bool $enabled): void
+    {
+        if (!$this->runUpdate(false, $enabled)) {
+            throw new RuntimeException('Aktualisierung läuft. Bitte erneut versuchen.');
+        }
     }
 
     public function SetWallboxControl(bool $enabled): void
@@ -899,13 +905,16 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $list === [] ? 'Keine PV-Anlagen oder Verbraucher zugeordnet.' : implode("\n", $list);
     }
 
-    private function runUpdate(bool $manual): bool
+    private function runUpdate(bool $manual, ?bool $feedInControl = null): bool
     {
         $lock = $this->updateLock();
-        if (!IPS_SemaphoreEnter($lock, 0)) {
+        if (!IPS_SemaphoreEnter($lock, $feedInControl === null ? 0 : 5000)) {
             return false;
         }
         try {
+            if ($feedInControl !== null && $feedInControl !== $this->ReadAttributeBoolean('FeedInControl')) {
+                $this->WriteAttributeBoolean('FeedInControl', $feedInControl);
+            }
             $this->scheduleInputUpdate(0);
             $stored = $this->ReadAttributeString('State');
             $state = json_decode($stored, true) ?? [];
@@ -1253,7 +1262,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $graphPrices[] = $interval + ['value' => $converted];
             }
         }
-        $status = $this->publishFeedIn($compensation);
+        $status = $this->publishFeedIn($compensation, $energy);
         $this->updateForecast($state, $today, $manual);
         $limit = $this->GetValue('MaximumFeedIn');
         $pvApplied = $this->GetValue('MaximumFeedInActive');
@@ -1348,14 +1357,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $this->journalForecastCorrection($state, $journal, $appliedCalibration, $forecast, $comparison, $now);
         }
         $this->notifyForecastCorrection($state, $now);
-        $decision = $this->recommendation($compensation);
         $loadStatuses = [];
         foreach ($energy['loads'] as $load) {
             if (($load['power'] ?? 0) > 50) {
                 $loadStatuses[] = $load['name'] . ' · ' . number_format($load['power'] / 1000, 2, ',', '') . ' kW';
             }
         }
-        $negativeWindows = $wallbox !== null || $decision === false
+        $negativeWindows = $wallbox !== null || $pvApplied
             ? VehicleChargingHistory::negativeWindows($graphPrices, $hourlyForecast, $now) : [];
         $wallboxView = $wallbox === null ? null : $this->wallboxView(
             $wallbox, $archiveID, $series, $graphPrices, $negativeWindows, $now
@@ -1372,12 +1380,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $state[$key] = array_filter($state[$key] ?? [], static fn(string $date): bool => $date >= $oldestForecast, ARRAY_FILTER_USE_KEY);
         }
         $plantReadings = [];
-        $journal->note('feed-in', [
-            'kind' => 'pv', 'device' => 'Einspeisebegrenzung (§9)',
-            'action' => $pvApplied ? "Vorgabe $limit W aktiv" : 'Vorgabe inaktiv',
-            'reason' => $decision === null ? 'Keine gültige Vergütung'
-                : ($pvApplied ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null')
-        ] + $journalContext, true);
         $this->updateControlJournal($journal, $storedJournal);
         $currentNegativeWindow = $negativeWindows[0] ?? null;
         $pvCurtailmentUntil = $pvApplied
@@ -1392,15 +1394,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
         $this->setChanged('MarketPrice', $price ?? 0.0);
         $this->setChanged('Compensation', $compensation ?? 0.0);
-        $this->setChanged('CurrencyCode', $currency);
         $this->setChanged('PriceAvailable', $compensation !== null);
         $this->setChanged('CurrentPower', $power ?? 0.0);
         foreach (self::FORECAST_DAYS as $offset => [, $ident]) {
             $this->setChanged($ident, $mixedForecast[$offset]['value'] ?? 0.0);
         }
-        $this->setChanged('FeedInRecommended', $decision ?? false);
-        $this->setChanged('RecommendationValid', $decision !== null);
-        $this->setChanged('IntegrationStatus', implode("\n", array_filter([$wallboxStatus, ...$loadStatuses])));
         $this->publishPurchasePrices($purchaseEnabled, $purchasePrices);
         $this->updateTile([
             'now' => $now,
@@ -1414,6 +1412,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             'todayForecast' => $mixedForecast[0]['value'],
             'tomorrow' => $tomorrow,
             'status' => $status,
+            'feedInControl' => $this->ReadAttributeBoolean('FeedInControl'),
             'feedInActive' => $pvApplied,
             'feedInLimit' => $limit,
             'pvCurtailmentUntil' => $pvCurtailmentUntil,
@@ -2302,12 +2301,14 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
     }
 
-    private function publishFeedIn(?float $price): string
+    private function publishFeedIn(?float $price, array $energy = []): string
     {
+        $enabled = $this->ReadAttributeBoolean('FeedInControl');
         $valid = $price !== null && is_finite($price);
-        $active = $valid && $price < 0;
+        $active = $enabled && $valid && $price < 0;
         $limit = max(0, $this->ReadPropertyInteger('FeedInLimitWatts'));
-        // Drop activation before changing an inactive limit. Activate only after publishing watts.
+        $changed = $this->GetValue('MaximumFeedInActive') !== $active || $this->GetValue('MaximumFeedIn') !== $limit;
+        // Withdraw first, or publish watts before activating the limit.
         if (!$active) {
             $this->setChanged('MaximumFeedInActive', false);
         }
@@ -2317,13 +2318,28 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         if (!$valid) {
             $this->setChanged('PriceAvailable', false);
-            $this->setChanged('RecommendationValid', false);
         }
-        $status = !$valid ? '§9 · Inaktiv, gültige Vergütung fehlt'
-            : ($active ? "§9 · Vorgabe $limit W aktiv" : '§9 · Keine Einschränkung');
-        $status = implode(" · ", [$status, ...$this->legacyLimitWarnings()]);
-        $this->setChanged('ControlStatus', $status);
-        return $status;
+
+        // Persist the published pair before any forecast, archive or visualization work.
+        $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
+        $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
+        if ($journal->note('feed-in', [
+            'kind' => 'pv', 'device' => 'Energie Manager (§9)',
+            'action' => ($active ? 'Vorgabe aktiv' : 'Vorgabe inaktiv') . " · $limit W",
+            'reason' => ($enabled ? 'Automatik ein' : 'Automatik aus') . ' · ' . $reason,
+            'currency' => $this->ReadPropertyString('Currency'), 'price' => $valid ? $price : null,
+            'import' => $energy['import'] ?? null, 'export' => $energy['export'] ?? null
+        ], !$changed)) {
+            $this->WriteAttributeString('ControlJournal', json_encode($journal->data(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        }
+
+        $status = match (true) {
+            !$valid => '§9 · Inaktiv, gültige Vergütung fehlt',
+            !$enabled => '§9 · Automatik aus',
+            $active => "§9 · Vorgabe $limit W aktiv",
+            default => '§9 · Keine Einschränkung'
+        };
+        return implode(" · ", [$status, ...$this->legacyLimitWarnings()]);
     }
 
     private function legacyLimitWarnings(): array
@@ -2361,11 +2377,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         unset($plant);
         return $complete ? $sum : null;
-    }
-
-    private function recommendation(?float $compensation): ?bool
-    {
-        return $compensation === null ? null : $compensation >= 0;
     }
 
 }

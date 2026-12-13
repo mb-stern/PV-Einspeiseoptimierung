@@ -6,7 +6,7 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 
 ## Einrichtung ab Symcon 10
 
-**Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Regelungsstatus die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
+**Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Kachel die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Einspeiseoptimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Einspeiseoptimierung** anlegen.
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
@@ -23,6 +23,16 @@ Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manue
 | Einspeisebegrenzung aktiv (§9) | Einspeisebegrenzung aktiv (§9) (`MaximumFeedInActive`, Boolean) |
 
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
+
+**Automatische PV-Abregelung** schaltet die wirtschaftliche §9-Vorgabe in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+
+Das **Protokoll** erfasst die §9-Vorgabe mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
+
+## Variablen der Instanz
+
+Beim festen Bezugstarif bleiben zehn Variablen im Objektbaum. Dazu gehören die zwei §9-Ausgaben, die Wallbox-Ladepause, die PV-Leistung, drei Tagesprognosen sowie Börsenpreis, Vergütung und deren Verfügbarkeit. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
+
+Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`. Externe Skripte und Anzeigen vor dem Update auf diese Idents prüfen. Währung, Vergütung, §9-Status und Verbraucher bleiben in der Kachel sichtbar.
 
 ## Optionale Funktionen
 

@@ -188,6 +188,13 @@
     <header>
         <div class="control">
             <div class="switch-with-hint">
+                <button id="feedInSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="feedInLabel" aria-describedby="feedInHint status" disabled>
+                    <span id="feedInLabel">Automatische PV-Abregelung</span> · <strong id="feedInValue" aria-hidden="true">—</strong>
+                </button>
+                <div id="feedInHint" class="switch-hint" role="tooltip">Ein aktiviert die §9-Vorgabe bei negativer Vergütung. Aus hebt sie auf. Die Wechselrichter regelt der Energie Manager.</div>
+            </div>
+            <span id="feedInFeedback" class="detail" role="status"></span>
+            <div class="switch-with-hint">
                 <button id="wallboxSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="wallboxLabel" aria-describedby="wallboxHint wallboxStatus" disabled>
                     <span id="wallboxLabel">Automatische Wallboxregelung</span> · <strong id="wallboxValue" aria-hidden="true">—</strong>
                 </button>
@@ -391,6 +398,7 @@
     const plantColors = ['plant-green', 'plant-blue', 'plant-amber', 'plant-pink'];
     const plantColor = index => plantColors[index % plantColors.length];
     const switches = [
+        {id: 'feedIn', key: 'feedInControl', action: 'SetFeedInControl', requested: null},
         {id: 'wallbox', key: 'wallboxControl', action: 'SetWallboxControl', requested: null},
     ];
 

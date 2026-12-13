@@ -56,7 +56,7 @@ Je nach Einrichtung umfasst die Prüfung die Leistung der PV-Anlagen, Netzbezug 
 
 Der Optimierer protokolliert Änderungen der §9-Vorgabe mit Grund, Wallbox-Eingriffe und Prognosekorrekturen. Ein aktives Signal bestätigt allein die wirtschaftliche Entscheidung.
 
-Die Schaltfläche **Protokoll** steht neben dem Wallboxschalter. Das Protokoll zeigt je Seite zehn Einträge, jeweils den neuesten zuerst. Auf schmalen Kacheln öffnet es sich über die ganze Breite unter dem Schalter. Über **Ältere** und **Neuere** lassen sich die Seiten wechseln. Unter **Filter** kann die Liste nach Datum und Bereich eingeschränkt werden. Ein aufgeklappter Eintrag zeigt den Auslöser und die verfügbaren Werte zum Zeitpunkt des Eingriffs, etwa Vergütung, Netzleistung, Ladezustand und erwartetes Preisfenster. Markierungen in der Preisübersicht führen direkt zur Seite und zum passenden Eintrag. Die Zahl am Protokoll zeigt neue ungesehene Einträge. Beim ersten Laden der Kachel gilt der vorhandene Stand als gesehen. Danach markiert das Öffnen einer Protokollseite die dort angezeigten Einträge als gesehen. Der Browser merkt sich den Stand pro Modulinstanz, sofern Browserspeicher verfügbar ist.
+Die Schaltfläche **Protokoll** steht neben den Automatikschaltern. Das Protokoll zeigt je Seite zehn Einträge, jeweils den neuesten zuerst. Auf schmalen Kacheln öffnet es sich über die ganze Breite unter den Schaltern. Über **Ältere** und **Neuere** lassen sich die Seiten wechseln. Unter **Filter** kann die Liste nach Datum und Bereich eingeschränkt werden. Ein aufgeklappter Eintrag zeigt den Auslöser und die verfügbaren Werte zum Zeitpunkt des Eingriffs, etwa Vergütung, Netzleistung, Ladezustand und erwartetes Preisfenster. Markierungen in der Preisübersicht führen direkt zur Seite und zum passenden Eintrag. Die Zahl am Protokoll zeigt neue ungesehene Einträge. Beim ersten Laden der Kachel gilt der vorhandene Stand als gesehen. Danach markiert das Öffnen einer Protokollseite die dort angezeigten Einträge als gesehen. Der Browser merkt sich den Stand pro Modulinstanz, sofern Browserspeicher verfügbar ist.
 
 ## Einspeisevergütung
 
@@ -100,7 +100,7 @@ Die Kachel nutzt je nach Breite eine, zwei oder drei Spalten. Auf breiten Bildsc
 
 ## Regelung
 
-**Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Regelungsstatus die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
+**Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Kachel die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
 
 Im Energie Manager unter **Energieproduktion** je Anlage die aktuelle Produktion in Watt, die Aktion für die Produktionsgrenze in Watt und die maximale Produktion in Watt einrichten. Eine relative Prozentgrenze oder eine separate Begrenzung des Netzexports ist keine gleichwertige Produktionsvorgabe. Ohne Messwerte fehlen Verläufe und die Grundlage für die Ladepause.
 
@@ -114,7 +114,11 @@ Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manue
 
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
 
-Die erlaubte Einspeisung im Optimierer ist ein gemeinsamer Grenzwert für den Netzanschluss (Standard **0 W**). Er bleibt auch bei inaktiver Begrenzung gespeichert. Nur bei negativer effektiver Vergütung ist die Aktivierung **Ja**. Bei null, positiver Vergütung, fehlendem aktuellem Preisintervall oder ungültigem Wechselkurs ist sie **Nein**. Bei Datenfehlern zeigt **Regelungsstatus** einen Hinweis. Die Ausgaben ändern sich nur bei Wertwechsel. Es gibt keinen zusätzlichen PV-Schalter.
+Die erlaubte Einspeisung im Optimierer ist ein gemeinsamer Grenzwert für den Netzanschluss (Standard **0 W**). Er bleibt auch bei inaktiver Begrenzung gespeichert. Nur bei negativer effektiver Vergütung ist die Aktivierung **Ja**. Bei null, positiver Vergütung, fehlendem aktuellem Preisintervall oder ungültigem Wechselkurs ist sie **Nein**. Bei Datenfehlern zeigt die Kachel einen Hinweis. Die Ausgaben ändern sich nur bei Wertwechsel.
+
+**Automatische PV-Abregelung** schaltet die wirtschaftliche §9-Vorgabe in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+
+Das **Protokoll** erfasst die §9-Vorgabe mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
 
 Der Energie Manager berücksichtigt den Eigenverbrauch und verteilt die erlaubte Produktion. Die Kachel zeigt die Vorgabe und gegebenenfalls das voraussichtliche Ende des Minuspreisfensters. Die tatsächliche Reaktion anhand der Messwerte prüfen. Tage mit aktiver Vorgabe sind vom automatischen Prognosevergleich ausgeschlossen.
 
