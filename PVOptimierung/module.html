@@ -254,7 +254,7 @@
         <div class="test-layout">
             <div>
                 <label for="testLimit">Erlaubte Einspeisung · <strong id="testWatts"></strong></label>
-                <input type="range" id="testLimit" min="0" max="10000" step="500" value="0">
+                <input type="range" id="testLimit" min="0" max="10000" step="500" value="10000">
                 <div class="heading detail"><span>0 W</span><span>10’000 W</span></div>
                 <div class="control">
                     <button id="testApply" type="button" disabled>Test starten · 3 Min.</button>
@@ -634,7 +634,7 @@
         panel.hidden = !panel.hidden;
         get('testToggle').setAttribute('aria-expanded', String(!panel.hidden));
         if (!panel.hidden) {
-            testLimit.value = state.feedInTest?.until ? state.feedInTest.limit : 0;
+            testLimit.value = state.feedInTest?.until ? state.feedInTest.limit : testLimit.defaultValue;
             renderTest();
         }
     });
