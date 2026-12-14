@@ -85,6 +85,10 @@
     .solar-legend span:first-child::before { background: var(--plant-green); }
     #dailyCanvas { height: clamp(160px, 23vh, 226px); }
     #testPanel { margin: 8px 0; }
+    #chargeGoal { margin-top: 4px; }
+    #chargeGoal summary { cursor: pointer; }
+    #chargeGoal input { width: 5em; padding: 5px; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+    #chargeGoal .control { margin: 6px 0; flex-wrap: wrap; }
     .test-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 8px 20px; margin-top: 8px; }
     .test-live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 8px 0 10px; padding: 8px 0; border-block: 1px solid var(--line); text-align: center; }
     .test-live dt, .test-live span { color: var(--muted); font-size: 12px; }
@@ -351,6 +355,19 @@
                 <p id="gridHistoryEmpty" class="empty" hidden>Für den Verlauf die Netzleistungsvariablen im Symcon-Archiv aufzeichnen.</p>
                 <p id="gridHistoryDirection" class="detail" hidden>Bezug − · Einspeisung +</p>
             </section>
+            <section id="batteryHistoryPanel" class="panel" aria-labelledby="batteryHistoryTitle" hidden>
+                <div class="heading"><h2 id="batteryHistoryTitle">Speicher</h2><span class="detail">Letzte 6 Stunden</span></div>
+                <dl class="battery-prices grid-metrics">
+                    <div><dt>Ladestand</dt><dd id="batteryLevel">—</dd></div>
+                    <div><dt id="houseBatteryPowerLabel">Leistung</dt><dd id="houseBatteryPower">—</dd></div>
+                </dl>
+                <progress id="houseSocMeter" class="soc-meter" max="100" aria-label="Ladestand Speicher" hidden></progress>
+                <canvas id="houseBatteryCanvas" role="img" aria-label="Ladestand des Speichers in Prozent, letzte sechs Stunden"></canvas>
+                <p id="houseBatteryEmpty" class="detail" hidden>Für den Verlauf fehlen Archivmesswerte zum Ladezustand.</p>
+                <div class="chart-notes detail">
+                    <p id="batteryHistoryStatus" hidden></p>
+                </div>
+            </section>
         </div>
         <div class="dashboard-column">
             <section id="wallboxPanel" class="panel" aria-labelledby="wallboxTitle" hidden>
@@ -358,7 +375,7 @@
                 <div class="ev-overview">
                     <div><div class="detail">Ladestand</div><output id="vehicleSoc">—</output></div>
                     <div><div class="detail">Ladeleistung</div><output id="vehiclePower">—</output></div>
-                    <div id="vehicleRemaining" hidden><div class="detail">Bis 100 % geschätzt</div><output id="vehicleEnergyNeeded">—</output></div>
+                    <div id="vehicleRemaining" hidden><div class="detail" id="remainingLabel">Bis zum Ziel</div><output id="vehicleEnergyNeeded">—</output></div>
                 </div>
                 <p id="vehicleFullCharge" class="detail" title="Hochgerechnet aus der gemessenen Ladeenergie für 0–100 %, inklusive Ladeverlusten." hidden>Geschätzte Akkukapazität · <strong id="vehicleFullChargeEnergy"></strong><span id="vehicleEstimateConfidence" hidden> · vorläufig</span></p>
                 <p id="vehicleLearning" class="detail" hidden></p>
@@ -366,6 +383,15 @@
                 <div class="charging-plan">
                     <div class="heading"><h3>Ladevorschau</h3><span id="vehiclePlan" class="detail"></span></div>
                     <p id="vehiclePlanDetails" class="detail" hidden></p>
+                    <details id="chargeGoal" class="detail" hidden>
+                        <summary id="chargeGoalLabel">Ladeziel</summary>
+                        <div class="control">
+                            <label><input type="number" min="1" max="100" step="1" id="goalInput" required aria-label="Ladeziel in Prozent"> %</label>
+                            <button type="button" id="goalApply">Übernehmen</button>
+                            <button type="button" id="goalAuto">Automatisch</button>
+                        </div>
+                        Nur für diese Verbindung. Das Ladelimit im Auto bleibt unverändert.
+                    </details>
                     <details id="vehicleWindowsPanel" class="detail" hidden>
                         <summary>Minuspreisfenster</summary>
                         <ul id="vehicleWindows" class="charging-windows"></ul>
@@ -384,19 +410,6 @@
                     <summary>Gelernte Ladeprofile</summary>
                     <ul id="vehicleEstimateRows" class="charging-windows detail"></ul>
                 </details>
-            </section>
-            <section id="batteryHistoryPanel" class="panel" aria-labelledby="batteryHistoryTitle" hidden>
-                <div class="heading"><h2 id="batteryHistoryTitle">Speicher</h2><span class="detail">Letzte 6 Stunden</span></div>
-                <dl class="battery-prices grid-metrics">
-                    <div><dt>Ladestand</dt><dd id="batteryLevel">—</dd></div>
-                    <div><dt id="houseBatteryPowerLabel">Leistung</dt><dd id="houseBatteryPower">—</dd></div>
-                </dl>
-                <progress id="houseSocMeter" class="soc-meter" max="100" aria-label="Ladestand Speicher" hidden></progress>
-                <canvas id="houseBatteryCanvas" role="img" aria-label="Ladestand des Speichers in Prozent, letzte sechs Stunden"></canvas>
-                <p id="houseBatteryEmpty" class="detail" hidden>Für den Verlauf fehlen Archivmesswerte zum Ladezustand.</p>
-                <div class="chart-notes detail">
-                    <p id="batteryHistoryStatus" hidden></p>
-                </div>
             </section>
         </div>
     </div>
@@ -716,6 +729,15 @@
         if (!meter.hidden) meter.value = level;
     }
 
+    function setGoal(auto) {
+        const input = get('goalInput');
+        const connection = state.wallbox?.connection;
+        if (!connection || typeof requestAction !== 'function' || (!auto && !input.reportValidity())) return;
+        requestAction('SetChargeTarget', connection + ':' + (auto ? 0 : input.valueAsNumber));
+    }
+    get('goalApply').addEventListener('click', () => setGoal(false));
+    get('goalAuto').addEventListener('click', () => setGoal(true));
+
     function renderWallbox(pause) {
         const wallbox = state.wallbox;
         get('wallboxPanel').hidden = !wallbox;
@@ -737,7 +759,20 @@
         get('vehicleFullChargeEnergy').textContent = display(wallbox.estimatedCapacity, 'kWh', 1);
         get('vehicleEstimateConfidence').hidden = !wallbox.estimateProvisional;
 
-        const full = wallbox.soc >= 100;
+        const target = wallbox.target ?? 100;
+        const goal = get('chargeGoal');
+        goal.hidden = !wallbox.connection;
+        const key = [wallbox.connection, wallbox.override, target].join(':');
+        if (goal.dataset.key !== key) {
+            goal.dataset.key = key;
+            goal.open = false;
+            get('goalInput').value = Math.round(target);
+        }
+        const source = wallbox.override ? 'manuell' : wallbox.learnedTarget ? 'gelernt' : 'Standard';
+        get('chargeGoalLabel').textContent = 'Ladeziel ' + display(target, '%', 1) + ' · ' + source;
+        get('remainingLabel').textContent = 'Bis ' + display(target, '%', 1) + ' geschätzt';
+        const full = wallbox.soc >= target;
+        const reservation = wallbox.reservation;
         const windows = full || pause ? [] : (wallbox.windows ?? []);
         get('vehicleWindowsPanel').hidden = windows.length === 0;
         get('vehicleWindows').replaceChildren(...windows.slice(0, 3).map(window => {
@@ -754,10 +789,13 @@
         let plan = state.wallboxStatus || (wallbox.pricesAvailable ? 'Energie Manager übernimmt' : 'Einspeisevorschau fehlt');
         let details = '';
         if (full) {
-            plan = 'Ladeziel erreicht';
+            plan = wallbox.power > 50 ? 'Planziel erreicht · lädt weiter' : 'Ladeziel erreicht';
         } else if (pause) {
             plan = 'Ladepause bis ' + untilLabel(pause.start);
-            details = display(pause.available, 'kWh', 1) + ' PV-Überschuss erwartet';
+            details = display(pause.required, 'kWh', 1) + ' reserviert · ' + display(pause.available, 'kWh', 1) + ' PV-Überschuss erwartet';
+        } else if (reservation) {
+            plan = 'Laden bis ' + display(reservation.pauseAt, '%', 0);
+            details = display(reservation.reserved, 'kWh', 1) + ' reserviert · Weiterladen ab ' + untilLabel(reservation.start);
         } else if (wallbox.plugged === false) {
             plan = 'Kein Fahrzeug angeschlossen';
         } else if (wallbox.power > 50) {
@@ -777,6 +815,7 @@
             energy.textContent = Number.isFinite(estimate.fullChargeKWh)
                 ? 'ca. ' + display(estimate.fullChargeKWh, 'kWh', 1) + ' für 100 Prozentpunkte · '
                     + (estimate.sessions === 1 ? '1 Ladevorgang' : estimate.sessions + ' Ladevorgänge')
+                    + (estimate.target ? ' · Ziel ' + display(estimate.target, '%', 1) : '')
                 : 'Schätzung wartet auf Lade- und SoC-Messwerte';
             row.append(name, energy);
             return row;

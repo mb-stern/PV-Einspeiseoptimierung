@@ -23,8 +23,9 @@ final class EnergyPlan
     }
 
     public static function wallboxPause(
-        array $wallbox, array $view, array $hourly, array $energy, ?float $pv, float $chargeWatts, int $now
+        array $wallbox, array $view, array $hourly, array $energy, ?float $pv, float $chargeWatts, int $now, ?array &$preview = null
     ): ?array {
+        $preview = null;
         $window = $view['windows'][0] ?? null;
         $remaining = $view['energyToFullForControl'] ?? null;
         $minimum = $wallbox['minimumPower'];
@@ -65,7 +66,17 @@ final class EnergyPlan
             $cursor = $end;
         }
         $available -= $batteryRoom;
-        if ($cursor !== $window['end'] || $available < $remaining) {
+        if ($cursor !== $window['end'] || $available <= 0) {
+            return null;
+        }
+        $capacity = $view['planningCapacity'] ?? null;
+        if ($capacity > 0) {
+            $preview = [
+                'start' => $window['start'], 'reserved' => min($remaining, $available),
+                'pauseAt' => (int) ceil($view['target'] - 100 * min($available, $remaining) / $capacity - 1e-8),
+            ];
+        }
+        if ($available < $remaining) {
             return null;
         }
         return $window + ['available' => $available, 'required' => $remaining, 'chargeWatts' => $chargeWatts];

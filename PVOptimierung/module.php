@@ -68,6 +68,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterPropertyString('PeakPushVisualizations', '[]');
 
         $this->RegisterAttributeString('State', '{}');
+        $this->RegisterAttributeString('ChargeTarget', '{}');
         $this->RegisterAttributeString('VehicleChargeHistory', '{}');
         $this->RegisterAttributeString('ControlJournal', '{}');
         $this->RegisterAttributeString('Tile', '{}');
@@ -746,6 +747,15 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     public function RequestAction(string $Ident, mixed $Value): void
     {
+        if ($Ident === 'SetChargeTarget') {
+            if (!is_string($Value) || !preg_match('/^(\d+:\d+:[1-9]\d*):(0|[1-9]\d?|100)$/D', $Value, $parts)) {
+                throw new InvalidArgumentException('Ungültiges Ladeziel.');
+            }
+            if (!$this->runUpdate(false, null, null, ['connection' => $parts[1], 'target' => (int) $parts[2]])) {
+                throw new RuntimeException('Ladeziel nicht übernommen. Verbindung prüfen.');
+            }
+            return;
+        }
         if (in_array($Ident, ['StartFeedInTest', 'ChangeFeedInTest', 'StopFeedInTest'], true)) {
             if (!is_int($Value) || $Value < 0 || $Value > 10000 || $Value % 500 !== 0) {
                 throw new InvalidArgumentException('Erlaubt sind 0 bis 10’000 W in 500-W-Schritten.');
@@ -930,10 +940,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $list === [] ? 'Keine PV-Anlagen oder Verbraucher zugeordnet.' : implode("\n", $list);
     }
 
-    private function runUpdate(bool $manual, ?bool $feedInControl = null, ?array $testCommand = null): bool
+    private function runUpdate(bool $manual, ?bool $feedInControl = null, ?array $testCommand = null, ?array $goal = null): bool
     {
         $lock = $this->updateLock();
-        if (!IPS_SemaphoreEnter($lock, $feedInControl === null && $testCommand === null ? 0 : 5000)) {
+        if (!IPS_SemaphoreEnter($lock, $feedInControl === null && $testCommand === null && $goal === null ? 0 : 5000)) {
             return false;
         }
         try {
@@ -945,6 +955,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $state = json_decode($stored, true) ?? [];
             unset($state['market']);
             $energy = $this->energy();
+            if ($goal !== null) {
+                $box = $this->selectedWallbox($energy);
+                if (!$box || !$box['plugged'] || $goal['connection'] !== $this->chargeConnection($box)) {
+                    return false;
+                }
+                $this->WriteAttributeString('ChargeTarget', json_encode($goal, JSON_THROW_ON_ERROR));
+            }
             $today = new DateTimeImmutable('today');
             try {
                 $market = ['rows' => $this->marketPrices($energy)];
@@ -1395,6 +1412,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         $negativeWindows = $wallbox !== null || $pvApplied
             ? VehicleChargingHistory::negativeWindows($graphPrices, $hourlyForecast, $now) : [];
+        if ($wallbox !== null) {
+            $wallbox['surplus'] = $energy['export'] ?? null;
+        }
         $wallboxView = $wallbox === null ? null : $this->wallboxView(
             $wallbox, $archiveID, $series, $graphPrices, $negativeWindows, $now
         );
@@ -2305,6 +2325,34 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $sessions;
     }
 
+    private function chargeConnection(array $box): string
+    {
+        return $box['modeVariable'] . ':' . $box['socVariable'] . ':' . ($box['connectedSince'] ?? 0);
+    }
+
+    // A stopped car is evidence of a target only while charging is still offered.
+    private function observedTarget(array $box, ?array $current, int $now, int $override): ?float
+    {
+        $soc = $box['soc'];
+        $eligible = $box['plugged'] === true && $box['connectedSince'] > 0 && $override === 0
+            && $current !== null && $current['points'] >= VehicleChargingHistory::MINIMUM_PROFILE_SOC_GAIN
+            && $soc !== null && $soc > 0 && abs($current['soc'] - $soc) < 0.01
+            && $box['power'] !== null && $box['power'] <= 50 && !$this->GetValue('WallboxChargePause')
+            && ($soc >= 100 || (is_numeric($box['command'] ?? null)
+                && $box['command'] > 0 && ($box['mode'] === EnergyManager::LOAD_ACTIVE
+                    || ($box['mode'] === EnergyManager::LOAD_AUTOMATIC && $box['minimumPower'] > 0
+                        && ($box['surplus'] ?? 0) >= $box['minimumPower']))));
+        if (!$eligible) {
+            $this->SetBuffer('ChargeStop', '');
+            return null;
+        }
+        $key = $this->chargeConnection($box) . ':' . $soc;
+        $stop = json_decode($this->GetBuffer('ChargeStop'), true) ?? [];
+        $since = ($stop['key'] ?? '') === $key && $now - $stop['seen'] <= 90 ? $stop['since'] : $now;
+        $this->SetBuffer('ChargeStop', json_encode(['key' => $key, 'since' => $since, 'seen' => $now], JSON_THROW_ON_ERROR));
+        return $soc >= 100 || $now - $since >= 900 ? (float) $soc : null;
+    }
+
     // Only the archive scan is limited to 30 days. Keep one summary per connection.
     private function rememberCharges(array $wallbox, array $sessions): array
     {
@@ -2328,6 +2376,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                         break;
                     }
                 }
+            }
+            if (isset($known['target']) && $known['last'] === $session['last'] && $known['soc'] == $session['soc']) {
+                $session['target'] = $known['target'];
             }
             if ($known !== null && ($session['last'] < $known['last']
                 || ($session['start'] > $known['start'] && $session['last'] === $known['last'])
@@ -2364,6 +2415,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $current = $recent;
             }
         }
+        $connection = $this->chargeConnection($wallbox);
+        $choice = json_decode($this->ReadAttributeString('ChargeTarget'), true);
+        $override = $plugged && ($choice['connection'] ?? '') === $connection ? $choice['target'] : 0;
+        $observed = $this->observedTarget($wallbox, $current, $now, $override);
+        if ($observed !== null) {
+            $sessions[array_key_last($sessions)]['target'] = $observed;
+        }
         $saved = $this->rememberCharges($wallbox, $sessions);
         // Only fresh archive data may identify the current vehicle. Never let it confirm itself.
         $prior = $current === null ? $saved : array_filter($saved, static fn(array $s): bool =>
@@ -2371,6 +2429,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $profiles = VehicleChargingHistory::profiles($prior);
         $estimate = $current === null ? null : VehicleChargingHistory::currentEstimate($current, $profiles);
         $match = $estimate['profile'] ?? null;
+        $learned = $match !== null ? $profiles[$match]['target'] : null;
+        $target = $override ?: ($learned ?? 100);
         // Show the live session once, without letting it confirm its own planning estimate.
         if ($current !== null && $current['points'] >= VehicleChargingHistory::MINIMUM_PROFILE_SOC_GAIN) {
             $profiles = VehicleChargingHistory::profiles($saved, $current['start']);
@@ -2379,13 +2439,16 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         } elseif ($match !== null) {
             $profiles[$match]['active'] = true;
         }
-        $remaining = (100 - ($soc ?? 100)) / 100;
+        $remaining = max(0, $target - ($soc ?? $target)) / 100;
         $levelSamples = array_filter($series[$socVariable] ?? [], static fn(float $value, int $time): bool =>
             $value >= 0 && $value <= 100 && (!$waitingSoc || $time < $connectedSince)
             && ($plug === 0 || ($series[$plug][$time] ?? 0.0) === 1.0), ARRAY_FILTER_USE_BOTH);
         return [
             'mode' => $wallbox['mode'], 'plugged' => $plugged, 'soc' => $soc, 'power' => $wallbox['power'],
             'estimates' => $profiles,
+            'connection' => $plugged && $connectedSince ? $connection : null,
+            'target' => $target, 'override' => $override, 'learnedTarget' => $learned,
+            'planningCapacity' => $estimate['planningCapacity'] ?? null,
             'learningStatus' => match (true) {
                 $waitingSoc => 'Warte auf aktuellen Ladestand',
                 $socVariable <= 0 => $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
@@ -2406,7 +2469,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     }
 
     private function updateWallboxPause(
-        array $energy, ?array $wallbox, ?array $view, array $forecast, ?float $pv, ?float $price, int $now,
+        array $energy, ?array $wallbox, ?array &$view, array $forecast, ?float $pv, ?float $price, int $now,
         ControlJournal $journal, array $context
     ): array {
         $id = EnergyManager::ident($this->InstanceID, 'WallboxChargePause');
@@ -2419,7 +2482,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             && $wallbox['mode'] === EnergyManager::LOAD_AUTOMATIC && EnergyManager::conditionPassing($conditions)
             && !$this->wallboxChargeOverride($wallbox['enable']) && !$this->wallboxChargeOverride($wallbox['overnight'])) {
             $chargeWatts = $previous === [] ? ($wallbox['power'] ?? 0) : $previous['chargeWatts'];
-            $plan = EnergyPlan::wallboxPause($wallbox, $view, $forecast, $energy, $pv, min($wallbox['maximumPower'], $chargeWatts), $now);
+            $plan = EnergyPlan::wallboxPause($wallbox, $view, $forecast, $energy, $pv, min($wallbox['maximumPower'], $chargeWatts), $now, $view['reservation']);
             if ($plan !== null) {
                 $plan['mode'] = $wallbox['modeVariable'];
                 $plan['device'] = $wallbox['name'];

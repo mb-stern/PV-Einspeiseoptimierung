@@ -185,7 +185,13 @@ final class VehicleChargingHistory
         foreach ($groups as $group) {
             $count = count($group);
             $median = ($group[intdiv($count - 1, 2)]['capacity'] + $group[intdiv($count, 2)]['capacity']) / 2;
-            $profiles[] = ['fullChargeKWh' => round($median, 1), 'sessions' => $count,
+            $target = null;
+            foreach ($group as $charge) {
+                if (isset($charge['target']) && ($target === null || $charge['last'] > $target['last'])) {
+                    $target = $charge;
+                }
+            }
+            $profiles[] = ['target' => $target['target'] ?? null, 'fullChargeKWh' => round($median, 1), 'sessions' => $count,
                 'active' => $activeStart !== null && in_array($activeStart, array_column($group, 'start'), true)];
         }
         return $profiles;
