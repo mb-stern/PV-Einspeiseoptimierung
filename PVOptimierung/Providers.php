@@ -205,6 +205,24 @@ final class Providers
         return self::nonEmpty(array_values($rows), 'Meteoblue liefert keine gültigen PV-Stundenwerte.');
     }
 
+    public static function solcastHourEnergy(array $rows, int $start, int $end, ?array $daylight): ?float
+    {
+        $energy = self::intervalEnergy($rows, $start, $end);
+        if ($energy !== null || $daylight === null) {
+            return $energy;
+        }
+        // At sunrise the first response may only include the second half hour.
+        // Count its actual kWh once, without extrapolating to the whole hour.
+        $middle = $start + 1800;
+        if ($daylight['start'] > $start && $daylight['start'] <= $middle) {
+            return self::intervalEnergy($rows, $middle, $end);
+        }
+        if ($daylight['end'] > $start && $daylight['end'] <= $middle) {
+            return self::intervalEnergy($rows, $start, $middle);
+        }
+        return null;
+    }
+
     public static function intervalEnergy(array $rows, int $start, int $end): ?float
     {
         $cursor = $start;

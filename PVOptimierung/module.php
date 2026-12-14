@@ -886,6 +886,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $updated = json_encode($state, JSON_THROW_ON_ERROR);
             if ($updated !== $stored) {
                 $this->WriteAttributeString('State', $updated);
+                $this->scheduleInputUpdate(self::INPUT_UPDATE_DELAY);
             }
             return $messages === [] ? 'Keine aktivierte Solarprognose gespeichert. Eine Tabellenzeile aktivieren und übernehmen.' : implode("\n", $messages);
         } finally {
@@ -1236,10 +1237,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     {
         $today = (new DateTimeImmutable('@' . $now))->setTimezone($zone)->setTime(0, 0);
         if ($now - ($cache['hoursUpdated'] ?? 0) <= 36 * 3600) {
-            // Keep the hours already elapsed when a new model run starts later in the day.
+            // New forecasts take precedence. Keep the current hour if the response starts later.
             $byStart = array_column($rows, null, 'start');
             foreach ($cache['hours'] ?? [] as $row) {
-                if ($row['end'] > $today->getTimestamp() && $row['end'] <= $now) {
+                if ($row['end'] > $today->getTimestamp() && $row['start'] <= $now) {
                     $byStart[$row['start']] ??= $row;
                 }
             }
@@ -1734,7 +1735,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         if (array_filter($sources, static fn(array $source): bool => $source['hourly'] || $source['provider'] === 'solcast') !== []) {
             $end = $days[2]->getTimestamp();
             for ($start = $days[0]->getTimestamp(); $start < $end; $start += 3600) {
-                $hourSlots[] = ['start' => $start, 'end' => min($start + 3600, $end)];
+                $hourSlots[] = [
+                    'start' => $start, 'end' => min($start + 3600, $end),
+                    'daylight' => $daylight[$start < $days[1]->getTimestamp() ? 0 : 1] ?? null,
+                ];
             }
         }
         $areas = [];
@@ -1762,9 +1766,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 'calibrate' => $source['autoCalibration'],
                 'days' => array_map(static fn(int $index): ?float =>
                     Providers::dayEnergy($rows, $days[$index], $daily, $daylight[$index] ?? null), array_keys($days)),
-                'hours' => array_map(static function (array $slot) use ($intervals): ?float {
+                'hours' => array_map(static function (array $slot) use ($intervals, $daily): ?float {
                     $duration = $slot['end'] - $slot['start'];
-                    $energy = Providers::intervalEnergy($intervals, $slot['start'], $slot['end']);
+                    $energy = $daily
+                        ? Providers::intervalEnergy($intervals, $slot['start'], $slot['end'])
+                        : Providers::solcastHourEnergy($intervals, $slot['start'], $slot['end'], $slot['daylight']);
                     return $energy === null ? null : $energy * 3600 / $duration;
                 }, $hourSlots),
             ];
@@ -1786,7 +1792,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $hourly = $adjustableHours = [];
         foreach ($hourSlots as $index => $slot) {
             [$value, $adjustableHours[$index]] = $this->forecastTotal($areas, $index, 'hours');
-            $hourly[] = $slot + ['value' => $value];
+            $hourly[] = ['start' => $slot['start'], 'end' => $slot['end'], 'value' => $value];
         }
         $selected = $sources[0] ?? null;
         return [
