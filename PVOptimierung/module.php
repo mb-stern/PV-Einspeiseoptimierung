@@ -814,7 +814,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         if ($this->GetTimerInterval('Update') !== self::UPDATE_INTERVAL) {
             $this->SetTimerInterval('Update', self::UPDATE_INTERVAL);
         }
-        if (!$this->runUpdate(false)) {
+        if ($this->runUpdate(false) === false) {
             $this->SetTimerInterval('Update', 250);
         }
     }
@@ -936,7 +936,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $list === [] ? 'Keine PV-Anlagen oder Verbraucher zugeordnet.' : implode("\n", $list);
     }
 
-    private function runUpdate(bool $manual, ?bool $feedInControl = null, ?array $testCommand = null, ?array $goal = null): bool
+    // null means the module was detached during this cycle. Only a busy lock needs a timer retry.
+    private function runUpdate(bool $manual, ?bool $feedInControl = null, ?array $testCommand = null, ?array $goal = null): ?bool
     {
         $lock = $this->updateLock();
         if (!IPS_SemaphoreEnter($lock, $feedInControl === null && $testCommand === null && $goal === null ? 0 : 5000)) {
@@ -947,7 +948,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $this->WriteAttributeBoolean('FeedInControl', $feedInControl);
             }
             $this->scheduleInputUpdate(0);
-            $stored = $this->ReadAttributeString('State');
+            $stored = @$this->ReadAttributeString('State');
+            if (!is_string($stored)) {
+                return null;
+            }
             $state = json_decode($stored, true) ?? [];
             unset($state['market']);
             $energy = $this->energy();
@@ -965,16 +969,23 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $market = ['error' => $error->getMessage()];
             }
             $this->updateExchangeRates($state, time(), $manual);
-            $this->publish($state, $today, $energy, $market, $manual, $testCommand);
+            if (!$this->publish($state, $today, $energy, $market, $manual, $testCommand)) {
+                return null;
+            }
             $updated = json_encode($state, JSON_THROW_ON_ERROR);
             if ($updated !== $stored) {
                 $this->WriteAttributeString('State', $updated);
             }
         } catch (Throwable $error) {
+            // Never start a second series of instance calls after the interface has gone away.
+            if (!is_string(@$this->ReadAttributeString('State'))) {
+                return null;
+            }
             $this->SetBuffer('FeedInTest', '');
             $this->SetTimerInterval('FeedInTestGuard', 0);
-            $this->publishFeedIn(null);
-            $this->writeWallboxPause(null, time());
+            if ($this->publishFeedIn(null) !== null) {
+                $this->writeWallboxPause(null, time());
+            }
             throw $error;
         } finally {
             IPS_SemaphoreLeave($lock);
@@ -1286,7 +1297,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $cache['hoursUpdated'] = $now;
     }
 
-    private function publish(array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false, ?array $testCommand = null): void
+    private function publish(array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false, ?array $testCommand = null): bool
     {
         $now = time();
         $currency = $this->ReadPropertyString('Currency');
@@ -1330,6 +1341,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $test = $this->feedInTest($compensation, $energy, $testCommand);
         $testing = isset($test['until']);
         $status = $this->publishFeedIn($compensation, $energy, $testing ? $test['limit'] : null);
+        if ($status === null) {
+            return false;
+        }
         $this->updateForecast($state, $today, $manual);
         $limit = $this->GetValue('MaximumFeedIn');
         $pvApplied = $this->GetValue('MaximumFeedInActive');
@@ -1376,7 +1390,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         unset($state['samples'], $state['plantSamples'], $state['measurement'], $state['batteryHistory'], $state['gridHistory']);
         $batteryHistory = $this->batteryHistory($energy['batteries'], $series);
         $gridSamples = ArchiveHistory::points($energy['gridMeters'], $series);
-        $storedJournal = $this->ReadAttributeString('ControlJournal');
+        // Archive access can outlive the instance during a module reload.
+        $storedJournal = @$this->ReadAttributeString('ControlJournal');
+        if (!is_string($storedJournal)) {
+            return false;
+        }
         $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], $now);
         if (!isset($state['notificationState'])) {
             // Establish a baseline before the first control cycle after an update.
@@ -1504,6 +1522,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 'Preisdaten' => $this->ReadPropertyInteger('EnergyManagerInstance') > 0 ? $compensation === null : null,
                 'Solarprognose' => $forecast['hasSources'] ? $mixedForecast[0]['value'] === null : null,
             ], $testing);
+        return true;
     }
 
     private function publishPurchasePrices(bool $enabled, array $prices): void
@@ -1570,7 +1589,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     private function recordUserEvent(array &$tile, string $key, string $kind, string $device, string $action, string $reason, bool $onlyChanged = false): void
     {
-        $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
+        $storedJournal = @$this->ReadAttributeString('ControlJournal');
+        if (!is_string($storedJournal)) {
+            return;
+        }
+        $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], time());
         if ($journal->note($key, compact('kind', 'device', 'action', 'reason'), $onlyChanged)) {
             $this->WriteAttributeString('ControlJournal', json_encode($journal->data(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
             $tile['controlJournal'] = $journal->entries();
@@ -2644,8 +2667,12 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $test + ['blocked' => $blocked];
     }
 
-    private function publishFeedIn(?float $price, array $energy = [], ?int $testLimit = null): string
+    private function publishFeedIn(?float $price, array $energy = [], ?int $testLimit = null): ?string
     {
+        $storedJournal = @$this->ReadAttributeString('ControlJournal');
+        if (!is_string($storedJournal)) {
+            return null;
+        }
         $enabled = $this->ReadAttributeBoolean('FeedInControl');
         $valid = $price !== null && is_finite($price);
         $active = $enabled && $valid && ($price < 0 || $testLimit !== null);
@@ -2664,7 +2691,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
 
         // Persist the published pair before any forecast, archive or visualization work.
-        $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
+        $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], time());
         $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
         if ($testLimit !== null) {
             $reason = 'Manueller Einspeisetest';
