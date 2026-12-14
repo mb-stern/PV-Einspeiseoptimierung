@@ -296,7 +296,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 unset($item);
             }
         }
-        $issues = $this->configurationIssues($energy, $exchange);
+        // The wallbox instructions already appear beside the Energy Manager selection.
+        $issues = array_diff($this->configurationIssues($energy, $exchange), [$pauseHint]);
         if ($issues !== []) {
             $hints = [['type' => 'Label', 'caption' => 'Hinweise zur gespeicherten Konfiguration']];
             foreach ($issues as $issue) {
@@ -535,7 +536,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     private function wallboxConfigurationIssues(array $energy, array $plants): array
     {
-        if (!$energy['available'] || !$this->ReadAttributeBoolean('WallboxControl')
+        if (!$energy['available']
             || ($energy['configuredWallboxes'] === 0 && $this->ReadPropertyInteger('WallboxSelection') === 0)) {
             return [];
         }
@@ -544,7 +545,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             return ['Wallboxregelung · Die Wallbox im Energie Manager prüfen und unter «Datenquelle Energie Manager» auswählen.'];
         }
 
-        $issues = [];
+        $pauseHint = $this->wallboxPauseHint($energy);
+        $issues = $pauseHint === '' ? [] : [$pauseHint];
+        if (!$this->ReadAttributeBoolean('WallboxControl')) {
+            return $issues;
+        }
         if ($energy['import'] === null || $energy['export'] === null) {
             $issues[] = 'Wallboxregelung · Im Energie Manager unter Zähler Netzbezug und Netzeinspeisung in Watt zuordnen.';
         }
@@ -558,11 +563,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $issues[] = 'Wallboxregelung · Im Energie Manager Phasen und maximalen Ladestrom der Wallbox prüfen.';
         }
 
-        $pauseHint = $this->wallboxPauseHint($energy);
-        if ($pauseHint !== '') {
-            $issues[] = $pauseHint;
-            return $issues;
-        }
         if (!is_finite($wallbox['minimumPower']) || $wallbox['minimumPower'] <= 0 || $wallbox['minimumPower'] > $wallbox['maximumPower']) {
             $issues[] = 'Wallbox-Ladepause · Im Energie Manager den minimalen Ladestrom der Wallbox prüfen.';
         }
@@ -2231,19 +2231,21 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             return '';
         }
         $pause = EnergyManager::ident($this->InstanceID, 'WallboxChargePause');
-        if ($pause <= 1 || !IPS_VariableExists($pause)) {
-            return 'Die Variable «Wallbox-Ladepause» fehlt in der PV-Einspeiseoptimierung.';
-        }
         $hints = [];
         if (!is_bool($wallbox['plugged'])) {
-            $hints[] = 'Im Energie Manager bei «' . $wallbox['name'] . '» den Steckerstatus in der obersten UND-Gruppe auf «gleich Ein» prüfen. '
-                . 'Genau eine boolesche Variable für den Stecker verwenden, zum Beispiel «Steckerstatus» oder «Fahrzeug angeschlossen».';
+            $hints[] = 'Steckerstatus fehlt oder ist nicht eindeutig. Genau eine boolesche Variable wie «Steckerstatus» oder «Fahrzeug angeschlossen» auf «gleich Ein» setzen.';
         }
-        if (EnergyManager::wallboxConditionsWithoutPause($energy['loads'], $wallbox['modeVariable'], $pause) === null) {
-            $hints[] = 'Im Energie Manager bei «' . $wallbox['name'] . '» die Variable «Wallbox-Ladepause» (#' . $pause
-                . ') genau einmal in der obersten UND-Gruppe auf «gleich Aus» prüfen.';
+        if ($pause <= 1 || !IPS_VariableExists($pause)) {
+            $hints[] = 'Die Variable «Wallbox-Ladepause» fehlt in der PV-Einspeiseoptimierung.';
+        } elseif (EnergyManager::wallboxConditionsWithoutPause($energy['loads'], $wallbox['modeVariable'], $pause) === null) {
+            $hints[] = 'Ladepause fehlt oder ist falsch verknüpft. «Wallbox-Ladepause» (#' . $pause
+                . ') nur bei dieser Wallbox genau einmal auf «gleich Aus» setzen.';
         }
-        return implode("\n", $hints);
+        if (!$hints) {
+            return '';
+        }
+        return 'Energie Manager → Wallboxen → «' . $wallbox['name'] . '» → Bedingungen → oberste UND-Gruppe'
+            . "\n• " . implode("\n• ", $hints) . "\nManuell anpassen, übernehmen und die Konfiguration erneut prüfen.";
     }
 
     private function selectedWallbox(array $energy): ?array
