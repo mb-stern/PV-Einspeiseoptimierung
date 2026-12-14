@@ -77,10 +77,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
         $this->RegisterAttributeString('ForecastCalibration', '{}');
         $this->RegisterAttributeString('GroupCalibration', '{}');
-        $this->RegisterVariableInteger('MaximumFeedIn', 'Erlaubte Einspeisung (§9)', [
+        $this->RegisterVariableInteger('MaximumFeedIn', 'Erlaubte Einspeisung', [
             'PRESENTATION' => VARIABLE_PRESENTATION_SLIDER, 'SUFFIX' => ' W', 'DIGITS' => 0
         ], 60);
-        $this->RegisterVariableBoolean('MaximumFeedInActive', 'Einspeisebegrenzung aktiv (§9)', [], 70);
+        $this->RegisterVariableBoolean('MaximumFeedInActive', 'Einspeisebegrenzung aktiv', [], 70);
         $this->RegisterVariableFloat('MarketPrice', 'Börsenpreis (EUR/MWh)', [], 10);
         $this->RegisterVariableFloat('Compensation', 'Vergütung pro kWh', [], 20);
         $this->RegisterVariableBoolean('PriceAvailable', 'Aktuelle Vergütung verfügbar', [], 40);
@@ -106,6 +106,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->SetBuffer('ArchiveSelection', '');
         $this->SetBuffer('VehicleLearning', '');
         $this->removeObsoleteVariables();
+        // Preserve custom names and existing variable IDs on upgrade.
+        foreach (['MaximumFeedIn' => 'Erlaubte Einspeisung', 'MaximumFeedInActive' => 'Einspeisebegrenzung aktiv'] as $ident => $name) {
+            $id = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
+            if ($id && IPS_GetName($id) === $name . ' (§9)') {
+                IPS_SetName($id, $name);
+            }
+        }
         $this->SetVisualizationType(defined('INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN') ? INSTANCE_VISUALIZATION_TYPE_HTML_FULLSCREEN : 1);
         $this->SetTimerInterval('Update', self::UPDATE_INTERVAL);
         if (IPS_GetKernelRunlevel() === KR_READY) {
@@ -501,16 +508,16 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $watts = (int) @IPS_GetObjectIDByIdent('MaximumFeedIn', $this->InstanceID);
             $active = (int) @IPS_GetObjectIDByIdent('MaximumFeedInActive', $this->InstanceID);
             if ($watts <= 1 || $active <= 1 || $energy['feedIn'] !== [2, $watts, $active]) {
-                $issues[] = "§9 · Im Energie Manager die absolute Begrenzung (W) mit #$watts und die Aktivierung mit #$active prüfen. Netzbetreibervorgaben haben Vorrang.";
+                $issues[] = "Im Energie Manager unter §9 die absolute Begrenzung (W) mit #$watts und die Aktivierung mit #$active prüfen. Netzbetreibervorgaben haben Vorrang.";
             }
             if (!$energy['plants']) {
-                $issues[] = '§9 · Im Energie Manager unter Energieproduktion die Wechselrichter einrichten.';
+                $issues[] = 'PV · Im Energie Manager unter Energieproduktion die Wechselrichter einrichten.';
             }
             foreach ($energy['plants'] as $row) {
                 $id = (int) ($row['RestrictVariableID'] ?? 0);
                 if (($row['MaximumProduction'] ?? 0) <= 0 || !IPS_VariableExists($id)
                     || !EnergyManager::productionActionAvailable($id)) {
-                    $issues[] = '§9 · ' . ($row['Name'] ?? 'Energieproduktion') . ' · Produktionsgrenze mit Aktion in Watt und maximale Produktion prüfen.';
+                    $issues[] = 'PV · ' . ($row['Name'] ?? 'Energieproduktion') . ' · Produktionsgrenze mit Aktion in Watt und maximale Produktion prüfen.';
                 }
             }
         }
@@ -2108,8 +2115,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     {
         $previous = $state['notificationState'] ?? [];
         if ($testing !== ($previous['testing'] ?? false) || $pv !== ($previous['pv'] ?? false) || ($pv && $limit !== ($previous['limit'] ?? $limit))) {
-            $this->pushChange('PV', $pv ? '§9-Vorgabe aktiv' : '§9-Vorgabe inaktiv',
-                $testing ? "§9-Test · Erlaubte Einspeisung $limit W." : ($pv ? "Negative Vergütung · Erlaubte Einspeisung $limit W." : 'Die wirtschaftliche Einschränkung ist aufgehoben.'));
+            $this->pushChange('PV', $pv ? 'Einspeisebegrenzung aktiv' : 'Einspeisebegrenzung inaktiv',
+                $testing ? "Einspeisetest · Erlaubte Einspeisung $limit W." : ($pv ? "Negative Vergütung · Erlaubte Einspeisung $limit W." : 'Die wirtschaftliche Einschränkung ist aufgehoben.'));
         }
         $paused = $pause !== null;
         if ($paused !== ($previous['paused'] ?? false)) {
@@ -2598,10 +2605,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
         $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
         if ($testLimit !== null) {
-            $reason = 'Manueller §9-Test';
+            $reason = 'Manueller Einspeisetest';
         }
         if ($journal->note('feed-in', [
-            'kind' => 'pv', 'device' => 'Energie Manager (§9)',
+            'kind' => 'pv', 'device' => 'Energie Manager',
             'action' => ($active ? 'Vorgabe aktiv' : 'Vorgabe inaktiv') . " · $limit W",
             'reason' => ($enabled ? 'Automatik ein' : 'Automatik aus') . ' · ' . $reason,
             'currency' => $this->ReadPropertyString('Currency'), 'price' => $valid ? $price : null,
@@ -2611,11 +2618,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
 
         $status = match (true) {
-            $testLimit !== null => "§9-Test · $limit W",
-            !$valid => '§9 · Inaktiv, gültige Vergütung fehlt',
-            !$enabled => '§9 · Automatik aus',
-            $active => "§9 · Vorgabe $limit W aktiv",
-            default => '§9 · Keine Einschränkung'
+            $testLimit !== null => "PV · Einspeisetest mit $limit W",
+            !$valid => 'PV · Vergütung fehlt',
+            !$enabled => 'PV · Automatik aus',
+            $active => "PV · Begrenzung auf $limit W",
+            default => 'PV · Kein Eingriff'
         };
         return implode(" · ", [$status, ...$this->legacyLimitWarnings()]);
     }

@@ -93,7 +93,7 @@
         {
             "type": "ExpansionPanel",
             "name": "FeedInSettings",
-            "caption": "Einspeisebegrenzung (§9)",
+            "caption": "Einspeisebegrenzung",
             "items": [
                 {"type": "NumberSpinner", "name": "FeedInLimitWatts", "caption": "Erlaubte Einspeisung bei negativer Vergütung", "minimum": 0, "suffix": " W"},
                 {"type": "Label", "caption": "Bei eingeschalteter PV-Automatik in der Kachel wird die Vorgabe bei negativer Vergütung aktiv. Der Energie Manager regelt die Wechselrichter. Bestehende Netzbetreibervorgaben nicht ersetzen."},
@@ -539,7 +539,7 @@
                     "columns": [
                         {"name": "Instance", "caption": "Kachel-Visualisierung", "width": "auto", "add": 0, "save": true, "edit": {"type": "SelectInstance", "validModules": ["{B5B875BB-9B76-45FD-4E67-2607E45B3AC4}"]}},
                         {"name": "Enabled", "caption": "Prognosekorrektur", "width": "170px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
-                        {"name": "PV", "caption": "§9-Vorgabe", "width": "140px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
+                        {"name": "PV", "caption": "Einspeisebegrenzung", "width": "190px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
                         {"name": "Wallbox", "caption": "Wallboxregelung", "width": "155px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
                         {"name": "Faults", "caption": "Störungen", "width": "105px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
                     ],

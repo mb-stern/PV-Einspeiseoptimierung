@@ -1,6 +1,6 @@
 # PV-Einspeiseoptimierung
 
-Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und liefert dem Energie Manager eine §9-Vorgabe. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
+Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und gibt dem Energie Manager die maximal erlaubte Einspeisung vor. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
 
 Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
 
@@ -12,35 +12,35 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. **Negative Einspeisevergütung auf 0 begrenzen** nur aktivieren, wenn der Vertrag pro Intervall eine Untergrenze von 0 garantiert. Dann entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen.
 4. **Energieproduktion einrichten.** PV-Anlagen nur im Energie Manager erfassen. Pro Anlage sind die Leistungsvariable in Watt, eine geeignete Stellvariable für die Produktionsgrenze in Watt und die maximale Produktion erforderlich.
-5. **§9 verbinden.** Unter **Einspeisebegrenzung (§9)** im Optimierer die erlaubte Einspeisung wählen (Standard **0 W**). Im Automatikbetrieb gilt sie nur bei negativer effektiver Vergütung. Bei null, positiver Vergütung oder fehlenden Preisdaten ist die Vorgabe inaktiv.
+5. **Einspeisebegrenzung einrichten.** Unter **Einspeisebegrenzung** im Optimierer die erlaubte Einspeisung wählen (Standard **0 W**). Im Automatikbetrieb gilt sie nur bei negativer effektiver Vergütung. Bei null, positiver Vergütung oder fehlenden Preisdaten ist die Vorgabe inaktiv.
 
 Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manuell zuordnen.
 
 | Feld | Auswahl |
 | --- | --- |
 | Eingabetyp für maximale Einspeisung (§9) | Absolute Begrenzung (W) |
-| Einspeisebegrenzung (§9) | Erlaubte Einspeisung (§9) (`MaximumFeedIn`, Integer in W) |
-| Einspeisebegrenzung aktiv (§9) | Einspeisebegrenzung aktiv (§9) (`MaximumFeedInActive`, Boolean) |
+| Einspeisebegrenzung (§9) | Erlaubte Einspeisung (`MaximumFeedIn`, Integer in W) |
+| Einspeisebegrenzung aktiv (§9) | Einspeisebegrenzung aktiv (`MaximumFeedInActive`, Boolean) |
 
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
 
-**Automatische PV-Abregelung** schaltet die wirtschaftliche §9-Vorgabe in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+**Automatische PV-Abregelung** schaltet die preisabhängige Einspeisebegrenzung in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
 
-Der **§9-Test** oben in der Kachel begrenzt die erlaubte Netzeinspeisung für drei Minuten über den Energie Manager. Der Schieber reicht von 0 bis 10’000 W in 500-W-Schritten. Erst **Test starten** aktiviert die reale Vorgabe. Die Kachel vergleicht unter anderem Speicherleistung, Netzfluss und Wechselrichter-Sollwerte vor, während und nach dem Test. [Testablauf](ANLEITUNG.md#einspeisung-testen)
+Der **Einspeisetest** oben in der Kachel begrenzt die erlaubte Netzeinspeisung für drei Minuten über den Energie Manager. Der Schieber reicht von 0 bis 10’000 W in 500-W-Schritten. Erst **Test starten** aktiviert die reale Vorgabe. Die Kachel vergleicht unter anderem Speicherleistung, Netzfluss und Wechselrichter-Sollwerte vor, während und nach dem Test. [Testablauf](ANLEITUNG.md#einspeisung-testen)
 
-Das **Protokoll** erfasst die §9-Vorgabe mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
+Das **Protokoll** erfasst die Einspeisebegrenzung mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
 
 ## Variablen der Instanz
 
-Beim festen Bezugstarif bleiben zehn Variablen im Objektbaum. Dazu gehören die zwei §9-Ausgaben, die Wallbox-Ladepause, die PV-Leistung, drei Tagesprognosen sowie Börsenpreis, Vergütung und deren Verfügbarkeit. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
+Beim festen Bezugstarif bleiben zehn Variablen im Objektbaum. Dazu gehören die zwei Variablen zur Einspeisebegrenzung, die Wallbox-Ladepause, die PV-Leistung, drei Tagesprognosen sowie Börsenpreis, Vergütung und deren Verfügbarkeit. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
 
-Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`. Externe Skripte und Anzeigen vor dem Update auf diese Idents prüfen. Währung, Vergütung, §9-Status und Verbraucher bleiben in der Kachel sichtbar.
+Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`. Externe Skripte und Anzeigen vor dem Update auf diese Idents prüfen. Währung, Vergütung, Status der Einspeisebegrenzung und Verbraucher bleiben in der Kachel sichtbar.
 
 ## Optionale Funktionen
 
 - **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Neue Daten von Meteoblue und Solcast fliessen sofort in die laufende Stunde und die weiteren Prognosen ein. Die Stundenansicht fasst dafür jeweils zwei Solcast-Halbstunden zusammen. Solcast kann schon ab dem ersten Morgenabruf einbezogen werden, auch wenn die Nachtwerte fehlen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.
 - **Wallbox-Ladepause** – Im Energie Manager unter **Wallboxen** die gewünschte Wallbox bearbeiten. In der obersten **UND**-Gruppe **Wallbox-Ladepause = Aus** aus der PV-Einspeiseoptimierung ergänzen. Steckerbedingung beibehalten und **Übernehmen** klicken. Die Wallbox auf **Automatisch** stellen und eine stündliche Solarprognose einrichten.
-- **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Prognosekorrektur**, **§9-Vorgabe**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle vier angehakt. Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
+- **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Prognosekorrektur**, **Einspeisebegrenzung**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle vier angehakt. Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
 
 Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Kachel, Protokoll und Push melden Änderungen der Vorgabe. Die tatsächliche Umsetzung am Netzanschluss kontrollieren.
 

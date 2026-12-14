@@ -156,6 +156,11 @@ final class ControlJournal
     public function entries(): array
     {
         return array_map(static function (array $event): array {
+            // Display historical entries with the current labels without rewriting the log.
+            if (($event['device'] ?? '') === 'Energie Manager (§9)') {
+                $event['device'] = 'Energie Manager';
+                $event['reason'] = str_replace('§9-Test', 'Einspeisetest', $event['reason'] ?? '');
+            }
             unset($event['expected'], $event['sentAt'], $event['direction']);
             return $event;
         }, array_values(array_reverse($this->events, true)));

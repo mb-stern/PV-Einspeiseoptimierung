@@ -86,6 +86,10 @@
     #dailyCanvas { height: clamp(160px, 23vh, 226px); }
     #testPanel { margin: 8px 0; }
     .test-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 8px 20px; margin-top: 8px; }
+    .test-live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 8px 0 10px; padding: 8px 0; border-block: 1px solid var(--line); text-align: center; }
+    .test-live dt, .test-live span { color: var(--muted); font-size: 12px; }
+    .test-live dd { margin: 2px 0 0; }
+    .test-live strong { display: block; font-size: clamp(13px, 4.4vw, 19px); font-variant-numeric: tabular-nums; }
     #testLimit { display: block; width: 100%; margin: 8px 0; accent-color: var(--solar); }
     #testApply, #testToggle[aria-expanded="true"] { border-color: var(--solar); }
     #testStop { border-color: var(--negative); }
@@ -204,7 +208,7 @@
                 <button id="feedInSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="feedInLabel" aria-describedby="feedInHint status" disabled>
                     <span id="feedInLabel">Automatische PV-Abregelung</span> · <strong id="feedInValue" aria-hidden="true">—</strong>
                 </button>
-                <div id="feedInHint" class="switch-hint" role="tooltip">Ein aktiviert die §9-Vorgabe bei negativer Vergütung. Aus hebt sie auf. Die Wechselrichter regelt der Energie Manager.</div>
+                <div id="feedInHint" class="switch-hint" role="tooltip">Ein aktiviert die Einspeisebegrenzung bei negativer Vergütung. Aus hebt sie auf. Die Wechselrichter regelt der Energie Manager.</div>
             </div>
             <span id="feedInFeedback" class="detail" role="status"></span>
             <div class="switch-with-hint">
@@ -214,7 +218,7 @@
                 <div id="wallboxHint" class="switch-hint" role="tooltip">Plant bei ausreichendem Solarüberschuss eine Ladepause bis zum Minuspreisfenster. Ab Fensterbeginn regelt der Energie Manager wieder wie gewohnt.</div>
             </div>
             <span id="wallboxFeedback" class="detail" role="status"></span>
-            <button type="button" id="testToggle" aria-expanded="false" aria-controls="testPanel">§9-Test</button>
+            <button type="button" id="testToggle" aria-expanded="false" aria-controls="testPanel">Einspeisetest</button>
             <details id="journalPanel" class="journal">
                 <summary id="journalSummary"><span>Protokoll</span><span id="journalUnread" class="journal-unread" aria-hidden="true" hidden></span></summary>
                 <div class="panel journal-dropdown">
@@ -250,7 +254,12 @@
         </div>
     </header>
     <section id="testPanel" class="panel" aria-labelledby="testTitle" hidden>
-        <div class="heading"><h2 id="testTitle">§9-Test · Netzeinspeisung</h2><strong id="testTime"></strong></div>
+        <div class="heading"><h2 id="testTitle">Einspeisetest</h2><strong id="testTime"></strong></div>
+        <dl class="test-live" aria-label="Aktuelle Leistung">
+            <div><dt>Netz</dt><dd><strong id="testGridNow">—</strong><span id="testGridFlow"></span></dd></div>
+            <div><dt>PV</dt><dd><strong id="testPvNow">—</strong><span>Erzeugung</span></dd></div>
+            <div><dt>Speicher</dt><dd><strong id="testBatteryNow">—</strong><span id="testBatteryFlow"></span></dd></div>
+        </dl>
         <div class="test-layout">
             <div>
                 <label for="testLimit">Erlaubte Einspeisung · <strong id="testWatts"></strong></label>
@@ -582,6 +591,14 @@
     const testWatts = () => display(Number(testLimit.value), 'W', 0);
     const testClock = time => clock(time, {hour: '2-digit', minute: '2-digit', second: '2-digit'});
     function renderTest() {
+        const grid = state.integration ? netGridPower(state.integration) : null;
+        const battery = state.batteryHistory?.power;
+        const magnitude = watts => display(Number.isFinite(watts) ? Math.abs(watts) / 1000 : null, 'kW');
+        get('testGridNow').textContent = magnitude(grid);
+        get('testGridFlow').textContent = grid > 0 ? 'Einspeisung' : grid < 0 ? 'Bezug' : '';
+        get('testPvNow').textContent = display(state.power, 'kW');
+        get('testBatteryNow').textContent = magnitude(battery);
+        get('testBatteryFlow').textContent = battery > 0 ? 'Lädt' : battery < 0 ? 'Entlädt' : '';
         const test = state.feedInTest || {};
         const running = !!test.until;
         const ready = typeof requestAction === 'function' && !!state.feedInTest;
@@ -589,7 +606,7 @@
             clearTimeout(testTimeout);
             testPending = null;
         }
-        get('testToggle').textContent = running ? '§9-Test · ' + display(test.limit, 'W') : '§9-Test';
+        get('testToggle').textContent = running ? 'Einspeisetest · ' + display(test.limit, 'W') : 'Einspeisetest';
         get('testTime').textContent = running ? 'Aktiv bis ' + testClock(test.until)
             : test.ended ? 'Beendet ' + date(test.ended) + ' ' + testClock(test.ended) : '';
         get('testWatts').textContent = testWatts();
@@ -656,7 +673,7 @@
 
     function renderHeaderStatus(pause) {
         const pv = get('status');
-        pv.textContent = state.status || '§9 · Warte auf Preisdaten';
+        pv.textContent = state.status || 'PV · Warte auf Preisdaten';
         if (state.feedInActive && state.pvCurtailmentUntil > state.now) {
             pv.textContent += ' bis ' + untilLabel(state.pvCurtailmentUntil);
         }
@@ -664,7 +681,7 @@
 
         const wallbox = get('wallboxStatus');
         wallbox.textContent = pause ? 'Wallbox · Ladepause bis ' + untilLabel(pause.start)
-            : 'Wallbox · Kein Eingriff';
+            : state.wallboxControl === false ? 'Wallbox · Automatik aus' : 'Wallbox · Kein Eingriff';
         wallbox.hidden = !state.wallbox && !state.wallboxStatus;
         wallbox.title = state.wallboxStatus || '';
     }

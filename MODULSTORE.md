@@ -2,13 +2,13 @@
 
 ## Beschreibung
 
-Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und liefert dem Energie Manager eine §9-Vorgabe. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
+Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und gibt dem Energie Manager die maximal erlaubte Einspeisung vor. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
 
 Die optionale Wallboxregelung pausiert eine laufende Ladung vor einem Minuspreisfenster nur dann, wenn der erwartete Solarüberschuss im Fenster für die Restladung bis 100 % reicht. Zu Beginn des Fensters gibt das Modul die Ladung wieder frei. Ladeleistung und Priorität bleiben beim Energie Manager.
 
 ## Versionsinformation 1.0
 
-Ab Symcon 10. Die PV-Anlagen werden ausschliesslich im Energie Manager eingerichtet. Beide §9-Ausgaben manuell zuordnen. Vor dem Update bisherige Eingriffe beenden und die Rückstellung prüfen. Die Kachel zeigt Prognosen, Messwerte, Preisübersicht und Protokoll.
+Ab Symcon 10. Die PV-Anlagen werden ausschliesslich im Energie Manager eingerichtet. Beide Variablen zur Einspeisebegrenzung manuell zuordnen. Vor dem Update bisherige Eingriffe beenden und die Rückstellung prüfen. Die Kachel zeigt Prognosen, Messwerte, Preisübersicht und Protokoll.
 
 ## Dokumentation
 
