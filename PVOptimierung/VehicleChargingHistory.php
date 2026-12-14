@@ -160,7 +160,7 @@ final class VehicleChargingHistory
         $sessions = [];
         foreach ($connections as $total) {
             if ($total['points'] >= self::MINIMUM_CURRENT_SOC_GAIN) {
-                $sessions[] = ['start' => $total['start'], 'last' => $total['time'], 'soc' => $total['soc'],
+                $sessions[] = ['plug' => $total['plug'], 'start' => $total['start'], 'last' => $total['time'], 'soc' => $total['soc'],
                     'points' => $total['points'], 'capacity' => 100 * $total['energy'] / $total['points']];
             }
         }

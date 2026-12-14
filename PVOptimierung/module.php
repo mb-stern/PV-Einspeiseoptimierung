@@ -68,6 +68,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterPropertyString('PeakPushVisualizations', '[]');
 
         $this->RegisterAttributeString('State', '{}');
+        $this->RegisterAttributeString('VehicleChargeHistory', '{}');
         $this->RegisterAttributeString('ControlJournal', '{}');
         $this->RegisterAttributeString('Tile', '{}');
         $this->RegisterAttributeBoolean('FeedInControl', true);
@@ -2297,6 +2298,45 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $sessions;
     }
 
+    // Only the archive scan is limited to 30 days. Keep one summary per connection.
+    private function rememberCharges(array $wallbox, array $sessions): array
+    {
+        $source = $wallbox['modeVariable'] . ':' . $wallbox['socVariable'];
+        $raw = $this->ReadAttributeString('VehicleChargeHistory');
+        $history = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $saved = $history[$source] ?? [];
+        $dirty = false;
+        foreach ($sessions as $session) {
+            if ($session['points'] < VehicleChargingHistory::MINIMUM_PROFILE_SOC_GAIN) {
+                continue;
+            }
+            $key = $session['plug'] ?? $session['start'];
+            $known = $saved[$key] ?? null;
+            if ($known === null) {
+                // A rolling window can lose the plug event and part of the first charge.
+                foreach ($saved as $id => $previous) {
+                    if ($previous['last'] >= $session['start'] && $previous['start'] <= $session['last']) {
+                        $key = $id;
+                        $known = $previous;
+                        break;
+                    }
+                }
+            }
+            if ($known !== null && ($session['last'] < $known['last']
+                || ($session['start'] > $known['start'] && $session['last'] === $known['last'])
+                || $known == $session)) {
+                continue;
+            }
+            $saved[$key] = $session;
+            $dirty = true;
+        }
+        if ($dirty) {
+            $history[$source] = $saved;
+            $this->WriteAttributeString('VehicleChargeHistory', json_encode($history, JSON_THROW_ON_ERROR));
+        }
+        return $saved;
+    }
+
     private function wallboxView(
         array $wallbox, int $archive, array $series, array $prices, array $negativeWindows, int $now
     ): array {
@@ -2317,12 +2357,18 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $current = $recent;
             }
         }
-        $profiles = VehicleChargingHistory::profiles($current === null ? $sessions : array_slice($sessions, 0, -1));
+        $saved = $this->rememberCharges($wallbox, $sessions);
+        // Only fresh archive data may identify the current vehicle. Never let it confirm itself.
+        $prior = $current === null ? $saved : array_filter($saved, static fn(array $s): bool =>
+            $s['last'] < $current['start'] && ($current['plug'] === null || $s['plug'] !== $current['plug']));
+        $profiles = VehicleChargingHistory::profiles($prior);
         $estimate = $current === null ? null : VehicleChargingHistory::currentEstimate($current, $profiles);
         $match = $estimate['profile'] ?? null;
         // Show the live session once, without letting it confirm its own planning estimate.
         if ($current !== null && $current['points'] >= VehicleChargingHistory::MINIMUM_PROFILE_SOC_GAIN) {
-            $profiles = VehicleChargingHistory::profiles($sessions, $current['start']);
+            $profiles = VehicleChargingHistory::profiles($saved, $current['start']);
+        } elseif ($current !== null && count($prior) !== count($saved)) {
+            $profiles = VehicleChargingHistory::profiles($saved);
         } elseif ($match !== null) {
             $profiles[$match]['active'] = true;
         }
