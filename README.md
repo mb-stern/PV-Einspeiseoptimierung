@@ -36,7 +36,7 @@ Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, 
 
 ## Optionale Funktionen
 
-- **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.
+- **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Solcast kann schon ab dem ersten Morgenabruf einbezogen werden, auch wenn die Nachtwerte fehlen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.
 - **Wallbox-Ladepause** – Im Energie Manager unter **Wallboxen** die gewünschte Wallbox bearbeiten. In der obersten **UND**-Gruppe **Wallbox-Ladepause = Aus** aus der PV-Einspeiseoptimierung ergänzen. Steckerbedingung beibehalten und **Übernehmen** klicken. Die Wallbox auf **Automatisch** stellen und eine stündliche Solarprognose einrichten.
 - **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Prognosekorrektur**, **§9-Vorgabe**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle vier angehakt. Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
 

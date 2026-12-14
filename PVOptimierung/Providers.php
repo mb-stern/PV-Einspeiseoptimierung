@@ -130,12 +130,32 @@ final class Providers
         return self::nonEmpty(array_values($rows), 'Meteoblue liefert keine gültige PV-Tagesprognose.');
     }
 
-    public static function dayEnergy(array $rows, DateTimeImmutable $day, bool $daily): ?float
+    public static function dayEnergy(array $rows, DateTimeImmutable $day, bool $daily, ?array $daylight = null): ?float
     {
         $start = $day->getTimestamp();
         $end = $day->add(new DateInterval('P1D'))->getTimestamp();
         if (!$daily) {
-            return self::intervalEnergy($rows, $start, $end);
+            $total = self::intervalEnergy($rows, $start, $end);
+            if ($total !== null || $daylight === null) {
+                return $total;
+            }
+            // Solcast starts at the current or next half hour. Its values are
+            // interval averages, so keep the entire sunrise and sunset slots.
+            $sunrise = $daylight['start'];
+            $sunset = $daylight['end'];
+            $first = $last = null;
+            foreach ($rows as $row) {
+                if ($row['end'] <= $sunrise || $row['start'] >= $sunset) {
+                    continue;
+                }
+                $first ??= max($start, $row['start']);
+                $last = min($end, $row['end']);
+            }
+            $firstBoundary = (int) ceil($sunrise / 1800) * 1800;
+            if ($first === null || $first > $firstBoundary || $last < $sunset) {
+                return null;
+            }
+            return self::intervalEnergy($rows, $first, $last);
         }
         foreach ($rows as $row) {
             if ($row['start'] === $start && $row['end'] === $end) {

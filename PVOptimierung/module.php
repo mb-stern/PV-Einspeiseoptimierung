@@ -1194,11 +1194,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             } else {
                 $url = 'https://api.solcast.com.au/rooftop_sites/' . rawurlencode($source['site']) . '/forecasts?format=json';
                 $rows = Providers::solcast(Providers::get($url, ['Authorization: Bearer ' . $source['token']]));
-                // A new Solcast forecast starts near "now". Keep elapsed intervals from prior runs.
-                $midnight = (new DateTimeImmutable('@' . $now))->setTimezone($zone)->setTime(0, 0)->getTimestamp();
-                $past = $now - ($cache['updated'] ?? 0) <= 36 * 3600 ? ($cache['rows'] ?? []) : [];
-                $cache['rows'] = array_merge(array_filter($past, static fn(array $r): bool =>
-                    $r['start'] >= $midnight && $r['end'] <= $rows[0]['start']), $rows);
+                $cache['rows'] = $this->mergeSolcastRows($cache, $rows, $zone, $now);
             }
             $cache['updated'] = $now;
             $cache['error'] = '';
@@ -1214,6 +1210,26 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             };
             return [true, $cache['error']];
         }
+    }
+
+    private function mergeSolcastRows(array $cache, array $rows, DateTimeZone $zone, int $now): array
+    {
+        if ($now - ($cache['updated'] ?? 0) > 36 * 3600) {
+            return $rows;
+        }
+        // Each new forecast supersedes matching slots. Retain earlier slots
+        // and previously supplied half hours missing from this day's response.
+        $today = (new DateTimeImmutable('@' . $now))->setTimezone($zone)->setTime(0, 0);
+        $start = $today->getTimestamp();
+        $end = $today->modify('+1 day')->getTimestamp();
+        $byStart = array_column($rows, null, 'start');
+        foreach ($cache['rows'] ?? [] as $row) {
+            if ($row['start'] >= $start && $row['start'] < $end) {
+                $byStart[$row['start']] ??= $row;
+            }
+        }
+        ksort($byStart);
+        return array_values($byStart);
     }
 
     private function cacheMeteoblueHours(array &$cache, array $rows, DateTimeZone $zone, int $now): void
@@ -1702,6 +1718,12 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         for ($offset = 0; $offset < count(self::FORECAST_DAYS); $offset++) {
             $days[] = $today->modify('+' . $offset . ' days');
         }
+        $daylight = [];
+        if (in_array('solcast', array_column($sources, 'provider'), true)) {
+            $location = ForecastSources::symconLocation(true);
+            $daylight = array_map(static fn(DateTimeImmutable $day): ?array =>
+                ForecastSources::daylightWindow($day, $location), $days);
+        }
         $directCorrection = count($sources) === 1 && $sources[0]['provider'] === 'meteoblue';
         $calibratedSources = count(array_filter($sources, static fn(array $source): bool => $source['autoCalibration']));
         $meteoblueBase = $directCorrection ? $sources[0]['parameters']['power_efficiency'] : null;
@@ -1738,7 +1760,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $area = $source['area'] === '' ? 'source:' . count($areas) : 'legacy:' . $source['area'];
             $areas[$area][] = [
                 'calibrate' => $source['autoCalibration'],
-                'days' => array_map(static fn(DateTimeImmutable $day): ?float => Providers::dayEnergy($rows, $day, $daily), $days),
+                'days' => array_map(static fn(int $index): ?float =>
+                    Providers::dayEnergy($rows, $days[$index], $daily, $daylight[$index] ?? null), array_keys($days)),
                 'hours' => array_map(static function (array $slot) use ($intervals): ?float {
                     $duration = $slot['end'] - $slot['start'];
                     $energy = Providers::intervalEnergy($intervals, $slot['start'], $slot['end']);
