@@ -90,6 +90,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterVariableBoolean('WallboxChargePause', 'Wallbox-Ladepause', [], 190);
         $this->RegisterTimer('Update', 0, 'PVOPT_Update($_IPS["TARGET"]);');
         $this->RegisterTimer('InputUpdate', 0, 'PVOPT_UpdateFromInput($_IPS["TARGET"]);');
+        $this->RegisterTimer('FeedInTestGuard', 0, 'PVOPT_Update($_IPS["TARGET"]);');
         $this->RegisterTimer('WallboxPauseGuard', 0, 'PVOPT_CheckWallboxPause($_IPS["TARGET"]);');
         $this->SetVisualizationType(1);
     }
@@ -97,6 +98,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
+        $this->SetBuffer('FeedInTest', '');
+        $this->SetTimerInterval('FeedInTestGuard', 0);
         $this->writeWallboxPause(null, time());
         $this->SetBuffer('ArchiveCharts', '');
         $this->SetBuffer('ArchiveSelection', '');
@@ -735,6 +738,15 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     public function RequestAction(string $Ident, mixed $Value): void
     {
+        if (in_array($Ident, ['StartFeedInTest', 'ChangeFeedInTest', 'StopFeedInTest'], true)) {
+            if (!is_int($Value) || $Value < 0 || $Value > 10000 || $Value % 500 !== 0) {
+                throw new InvalidArgumentException('Erlaubt sind 0 bis 10’000 W in 500-W-Schritten.');
+            }
+            if (!$this->runUpdate(false, null, ['action' => $Ident, 'watts' => $Value])) {
+                throw new RuntimeException('Aktualisierung läuft. Bitte erneut versuchen.');
+            }
+            return;
+        }
         if (!is_bool($Value)) {
             throw new InvalidArgumentException('Ungültige Aktion für die PV-Einspeiseoptimierung.');
         }
@@ -910,10 +922,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $list === [] ? 'Keine PV-Anlagen oder Verbraucher zugeordnet.' : implode("\n", $list);
     }
 
-    private function runUpdate(bool $manual, ?bool $feedInControl = null): bool
+    private function runUpdate(bool $manual, ?bool $feedInControl = null, ?array $testCommand = null): bool
     {
         $lock = $this->updateLock();
-        if (!IPS_SemaphoreEnter($lock, $feedInControl === null ? 0 : 5000)) {
+        if (!IPS_SemaphoreEnter($lock, $feedInControl === null && $testCommand === null ? 0 : 5000)) {
             return false;
         }
         try {
@@ -932,12 +944,14 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $market = ['error' => $error->getMessage()];
             }
             $this->updateExchangeRates($state, time(), $manual);
-            $this->publish($state, $today, $energy, $market, $manual);
+            $this->publish($state, $today, $energy, $market, $manual, $testCommand);
             $updated = json_encode($state, JSON_THROW_ON_ERROR);
             if ($updated !== $stored) {
                 $this->WriteAttributeString('State', $updated);
             }
         } catch (Throwable $error) {
+            $this->SetBuffer('FeedInTest', '');
+            $this->SetTimerInterval('FeedInTestGuard', 0);
             $this->publishFeedIn(null);
             $this->writeWallboxPause(null, time());
             throw $error;
@@ -1251,7 +1265,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $cache['hoursUpdated'] = $now;
     }
 
-    private function publish(array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false): void
+    private function publish(array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false, ?array $testCommand = null): void
     {
         $now = time();
         $currency = $this->ReadPropertyString('Currency');
@@ -1292,7 +1306,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $graphPrices[] = $interval + ['value' => $converted];
             }
         }
-        $status = $this->publishFeedIn($compensation, $energy);
+        $test = $this->feedInTest($compensation, $energy, $testCommand);
+        $testing = isset($test['until']);
+        $status = $this->publishFeedIn($compensation, $energy, $testing ? $test['limit'] : null);
         $this->updateForecast($state, $today, $manual);
         $limit = $this->GetValue('MaximumFeedIn');
         $pvApplied = $this->GetValue('MaximumFeedInActive');
@@ -1423,6 +1439,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             'status' => $status,
             'feedInControl' => $this->ReadAttributeBoolean('FeedInControl'),
             'feedInActive' => $pvApplied,
+            'feedInTest' => $test,
             'feedInLimit' => $limit,
             'pvCurtailmentUntil' => $pvCurtailmentUntil,
             'wallboxControl' => $this->ReadAttributeBoolean('WallboxControl'),
@@ -1462,7 +1479,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->notifyControlChanges($state, $now, $pvApplied, $limit, $wallboxPause, [
                 'Preisdaten' => $this->ReadPropertyInteger('EnergyManagerInstance') > 0 ? $compensation === null : null,
                 'Solarprognose' => $forecast['hasSources'] ? $mixedForecast[0]['value'] === null : null,
-            ]);
+            ], $testing);
     }
 
     private function publishPurchasePrices(bool $enabled, array $prices): void
@@ -2086,12 +2103,12 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return isset($purchase['total']) ? $purchase + ['split' => $tariff['split']] : null;
     }
 
-    private function notifyControlChanges(array &$state, int $now, bool $pv, int $limit, ?array $pause, array $missing): void
+    private function notifyControlChanges(array &$state, int $now, bool $pv, int $limit, ?array $pause, array $missing, bool $testing = false): void
     {
         $previous = $state['notificationState'] ?? [];
-        if ($pv !== ($previous['pv'] ?? false) || ($pv && $limit !== ($previous['limit'] ?? $limit))) {
+        if ($testing !== ($previous['testing'] ?? false) || $pv !== ($previous['pv'] ?? false) || ($pv && $limit !== ($previous['limit'] ?? $limit))) {
             $this->pushChange('PV', $pv ? '§9-Vorgabe aktiv' : '§9-Vorgabe inaktiv',
-                $pv ? "Negative Vergütung · Erlaubte Einspeisung $limit W." : 'Die wirtschaftliche Einschränkung ist aufgehoben.');
+                $testing ? "§9-Test · Erlaubte Einspeisung $limit W." : ($pv ? "Negative Vergütung · Erlaubte Einspeisung $limit W." : 'Die wirtschaftliche Einschränkung ist aufgehoben.'));
         }
         $paused = $pause !== null;
         if ($paused !== ($previous['paused'] ?? false)) {
@@ -2118,7 +2135,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $this->pushChange('Faults', 'Daten wieder verfügbar', $name . ' · Aktueller Wert vorhanden.');
             }
         }
-        $state['notificationState'] = compact('pv', 'limit', 'paused', 'faults', 'since');
+        $state['notificationState'] = compact('pv', 'limit', 'paused', 'faults', 'since', 'testing');
     }
 
     private function pushChange(string $topic, string $title, string $message): void
@@ -2436,12 +2453,88 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
     }
 
-    private function publishFeedIn(?float $price, array $energy = []): string
+    private function testBlocker(?float $price, array $energy): string
+    {
+        if (!$this->ReadAttributeBoolean('FeedInControl')) {
+            return 'Zuerst die automatische PV-Abregelung einschalten.';
+        }
+        if ($price === null || !is_finite($price) || $price < 0) {
+            return 'Test nur bei gültiger, nicht negativer Vergütung möglich.';
+        }
+        $watts = (int) @IPS_GetObjectIDByIdent('MaximumFeedIn', $this->InstanceID);
+        $active = (int) @IPS_GetObjectIDByIdent('MaximumFeedInActive', $this->InstanceID);
+        if (empty($energy['available']) || $watts <= 1 || $active <= 1 || $energy['feedIn'] !== [2, $watts, $active]) {
+            return '§9-Zuordnung im Energie Manager prüfen.';
+        }
+        if ($energy['import'] === null || $energy['export'] === null) {
+            return 'Netzmesswerte fehlen.';
+        }
+        foreach ($energy['plants'] as $plant) {
+            $id = (int) ($plant['RestrictVariableID'] ?? 0);
+            if ($id > 1 && ($plant['MaximumProduction'] ?? 0) > 0 && IPS_VariableExists($id)
+                && EnergyManager::productionActionAvailable($id)) {
+                return '';
+            }
+        }
+        return 'Im Energie Manager fehlt eine steuerbare PV-Anlage.';
+    }
+
+    private function testReading(array $energy): array
+    {
+        $plants = $this->productionMeters($energy);
+        $pv = $this->measure($plants);
+        $battery = $this->batteryHistory($energy['batteries'], []);
+        $targets = [];
+        foreach ($energy['plants'] as $row) {
+            $id = (int) ($row['RestrictVariableID'] ?? 0);
+            if ($id > 1 && IPS_VariableExists($id)) {
+                $targets[] = ['name' => IPS_GetName($id) . ' (#' . $id . ')', 'watts' => EnergyManager::number($id)];
+            }
+        }
+        return [
+            'time' => time(), 'pv' => $pv, 'battery' => $battery['power'] ?? null, 'soc' => $battery['level'] ?? null,
+            'house' => EnergyPlan::housePowerKW($energy, $pv, $battery),
+            'import' => $energy['import'], 'export' => $energy['export'], 'targets' => $targets,
+        ];
+    }
+
+    private function feedInTest(?float $price, array $energy, ?array $command): array
+    {
+        $test = json_decode($this->GetBuffer('FeedInTest'), true) ?? [];
+        $now = time();
+        $blocked = $this->testBlocker($price, $energy);
+        $action = $command['action'] ?? '';
+        if (isset($test['until'])) {
+            if (!empty($energy['available'])) {
+                $test['during'] = $this->testReading($energy);
+                $test['duringLimit'] = $test['limit'];
+            }
+            if ($blocked !== '' || $action === 'StopFeedInTest' || $now >= $test['until']) {
+                $test['ended'] = $now;
+                unset($test['until']);
+                $this->SetTimerInterval('FeedInTestGuard', 0);
+            } else {
+                if ($action === 'ChangeFeedInTest') {
+                    $test['limit'] = $command['watts'];
+                }
+            }
+        } elseif ($action === 'StartFeedInTest' && $blocked === '' && !$this->GetValue('MaximumFeedInActive')) {
+            $test = ['before' => $this->testReading($energy), 'limit' => $command['watts'], 'until' => $now + 180];
+            $this->SetTimerInterval('FeedInTestGuard', 180000);
+        }
+        if (isset($test['ended']) && !isset($test['after']) && $now >= $test['ended'] + 60 && $now < $test['ended'] + 120 && !empty($energy['available'])) {
+            $test['after'] = $this->testReading($energy);
+        }
+        $this->SetBuffer('FeedInTest', json_encode($test, JSON_THROW_ON_ERROR));
+        return $test + ['blocked' => $blocked];
+    }
+
+    private function publishFeedIn(?float $price, array $energy = [], ?int $testLimit = null): string
     {
         $enabled = $this->ReadAttributeBoolean('FeedInControl');
         $valid = $price !== null && is_finite($price);
-        $active = $enabled && $valid && $price < 0;
-        $limit = max(0, $this->ReadPropertyInteger('FeedInLimitWatts'));
+        $active = $enabled && $valid && ($price < 0 || $testLimit !== null);
+        $limit = $testLimit ?? max(0, $this->ReadPropertyInteger('FeedInLimitWatts'));
         $changed = $this->GetValue('MaximumFeedInActive') !== $active || $this->GetValue('MaximumFeedIn') !== $limit;
         // Withdraw first, or publish watts before activating the limit.
         if (!$active) {
@@ -2458,6 +2551,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         // Persist the published pair before any forecast, archive or visualization work.
         $journal = new ControlJournal(json_decode($this->ReadAttributeString('ControlJournal'), true) ?? [], time());
         $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
+        if ($testLimit !== null) {
+            $reason = 'Manueller §9-Test';
+        }
         if ($journal->note('feed-in', [
             'kind' => 'pv', 'device' => 'Energie Manager (§9)',
             'action' => ($active ? 'Vorgabe aktiv' : 'Vorgabe inaktiv') . " · $limit W",
@@ -2469,6 +2565,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
 
         $status = match (true) {
+            $testLimit !== null => "§9-Test · $limit W",
             !$valid => '§9 · Inaktiv, gültige Vergütung fehlt',
             !$enabled => '§9 · Automatik aus',
             $active => "§9 · Vorgabe $limit W aktiv",

@@ -84,6 +84,17 @@
     .solar-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-inline-end: 6px; border-radius: 2px; background: var(--forecast); }
     .solar-legend span:first-child::before { background: var(--plant-green); }
     #dailyCanvas { height: clamp(160px, 23vh, 226px); }
+    #testPanel { margin: 8px 0; }
+    .test-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 8px 20px; margin-top: 8px; }
+    #testLimit { display: block; width: 100%; margin: 8px 0; accent-color: var(--solar); }
+    #testApply, #testToggle[aria-expanded="true"] { border-color: var(--solar); }
+    #testStop { border-color: var(--negative); }
+    #testTable { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; border-collapse: collapse; table-layout: fixed; }
+    #testTable :is(td,th) { padding: 4px 1px; text-align: right; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
+    #testTable :is(td,th):first-child { text-align: left; width: 31%; }
+    #testTable tbody tr:nth-child(2) { font-weight: bold; color: var(--solar); }
+    #testLegend { margin-top: 6px; }
+    @media (max-width: 800px) { .test-layout { grid-template-columns: minmax(0, 1fr); } }
     .panel { min-width: 0; padding: 10px 12px; }
     .plants { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0 14px; margin: 4px 0 0; padding: 0; }
     .plants li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 5px 0 0; border-top: 1px solid var(--line); }
@@ -203,6 +214,7 @@
                 <div id="wallboxHint" class="switch-hint" role="tooltip">Plant bei ausreichendem Solarüberschuss eine Ladepause bis zum Minuspreisfenster. Ab Fensterbeginn regelt der Energie Manager wieder wie gewohnt.</div>
             </div>
             <span id="wallboxFeedback" class="detail" role="status"></span>
+            <button type="button" id="testToggle" aria-expanded="false" aria-controls="testPanel">§9-Test</button>
             <details id="journalPanel" class="journal">
                 <summary id="journalSummary"><span>Protokoll</span><span id="journalUnread" class="journal-unread" aria-hidden="true" hidden></span></summary>
                 <div class="panel journal-dropdown">
@@ -237,6 +249,29 @@
             <p id="wallboxStatus" hidden></p>
         </div>
     </header>
+    <section id="testPanel" class="panel" aria-labelledby="testTitle" hidden>
+        <div class="heading"><h2 id="testTitle">§9-Test · Netzeinspeisung</h2><strong id="testTime"></strong></div>
+        <div class="test-layout">
+            <div>
+                <label for="testLimit">Erlaubte Einspeisung · <strong id="testWatts"></strong></label>
+                <input type="range" id="testLimit" min="0" max="10000" step="500" value="0">
+                <div class="heading detail"><span>0 W</span><span>10’000 W</span></div>
+                <div class="control">
+                    <button id="testApply" type="button" disabled>Test starten · 3 Min.</button>
+                    <button id="testStop" type="button" hidden>Test stoppen</button>
+                </div>
+                <p id="testNote" class="detail" role="status"></p>
+                <p class="detail">Echter Eingriff über den Energie Manager. Die Speicherladung bleibt in der Hand des Wechselrichters.</p>
+            </div>
+            <div>
+                <table id="testTable" hidden>
+                    <thead><tr><th>Messwerte</th><th>Vorher</th><th id="testDuring">Im Test</th><th id="testAfter">Danach</th></tr></thead>
+                    <tbody id="testRows"></tbody>
+                </table>
+                <div id="testLegend" class="detail" hidden>Speicher + Laden / − Entladen · Netz + Einspeisung / − Bezug</div>
+            </div>
+        </div>
+    </section>
     <div class="dashboard">
         <div class="dashboard-column">
             <section id="dailyPanel" class="panel" aria-labelledby="dailyTitle" hidden>
@@ -486,6 +521,7 @@
             get('tomorrowForecastDetail').hidden = true;
         }
         renderHeaderStatus(pause);
+        renderTest();
         get('source').textContent = state.forecastLabel || 'Keine Prognosequelle';
         const groups = state.forecastGroups || [];
         get('forecastSource').hidden = groups.length > 1;
@@ -539,6 +575,84 @@
         const prefix = Number.isFinite(state.now) && date(time) === date(state.now) ? '' : date(time) + ' ';
         return prefix + hour(time) + ' Uhr';
     }
+
+    let testPending = null;
+    let testTimeout;
+    const testLimit = get('testLimit');
+    const testWatts = () => display(Number(testLimit.value), 'W', 0);
+    const testClock = time => clock(time, {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    function renderTest() {
+        const test = state.feedInTest || {};
+        const running = !!test.until;
+        const ready = typeof requestAction === 'function' && !!state.feedInTest;
+        if (testPending && (testPending.stop ? !running : running && test.limit === testPending.limit)) {
+            clearTimeout(testTimeout);
+            testPending = null;
+        }
+        get('testToggle').textContent = running ? '§9-Test · ' + display(test.limit, 'W') : '§9-Test';
+        get('testTime').textContent = running ? 'Aktiv bis ' + testClock(test.until)
+            : test.ended ? 'Beendet ' + date(test.ended) + ' ' + testClock(test.ended) : '';
+        get('testWatts').textContent = testWatts();
+        get('testApply').textContent = running ? 'Wert übernehmen' : 'Test starten · 3 Min.';
+        get('testApply').disabled = !ready || !!test.blocked || !!testPending || (running && test.limit === Number(testLimit.value));
+        get('testStop').hidden = !running;
+        get('testStop').disabled = !ready || !!testPending?.stop;
+        get('testNote').textContent = testPending ? 'Warte auf Symcon …' : test.blocked || (running
+            ? 'Vorgabe ' + display(test.limit, 'W') + ' · Änderungen verlängern den Test nicht.'
+            : test.ended ? 'Test beendet. Die normale Preisregelung gilt wieder.'
+            : 'Nach drei Minuten endet der Test automatisch, auch bei geschlossener Kachel.');
+        get('testTable').hidden = get('testLegend').hidden = !test.before;
+        if (!test.before) return;
+        const samples = [test.before, test.during, test.after];
+        get('testDuring').textContent = running ? 'Aktuell' : 'Im Test';
+        get('testAfter').textContent = test.ended && !test.after && Date.now() / 1000 < test.ended + 120 ? 'Danach …' : 'Danach';
+        const rows = [];
+        function add(label, read) {
+            const tr = document.createElement('tr');
+            for (const value of [label, ...samples.map(s => s ? read(s) : '—')]) {
+                const cell = document.createElement('td');
+                cell.textContent = value;
+                tr.append(cell);
+            }
+            rows.push(tr);
+        }
+        const kw = watts => display(Number.isFinite(watts) ? watts / 1000 : null, 'kW');
+        add('Zeit', s => testClock(s.time));
+        add('Testvorgabe', s => s === test.during ? display(test.duringLimit, 'W', 0) : '—');
+        add('Speicher', s => kw(s.battery));
+        add('Ladestand', s => display(s.soc, '%', 1));
+        add('PV gesamt', s => display(s.pv, 'kW'));
+        add('Haus ohne Wallbox', s => display(s.house, 'kW'));
+        add('Netz', s => kw(netGridPower(s)));
+        for (const target of test.before.targets) {
+            add(target.name, s => display(s.targets.find(t => t.name === target.name)?.watts, 'W', 0));
+        }
+        get('testRows').replaceChildren(...rows);
+    }
+    get('testToggle').addEventListener('click', () => {
+        const panel = get('testPanel');
+        panel.hidden = !panel.hidden;
+        get('testToggle').setAttribute('aria-expanded', String(!panel.hidden));
+        if (!panel.hidden) {
+            testLimit.value = state.feedInTest?.until ? state.feedInTest.limit : 0;
+            renderTest();
+        }
+    });
+    testLimit.addEventListener('input', renderTest);
+    function sendTest(stop) {
+        const limit = Number(testLimit.value);
+        testPending = {stop, limit};
+        clearTimeout(testTimeout);
+        testTimeout = setTimeout(() => {
+            testPending = null;
+            renderTest();
+            get('testNote').textContent = 'Keine Bestätigung. Status in Symcon prüfen.';
+        }, 16000);
+        renderTest();
+        requestAction(stop ? 'StopFeedInTest' : state.feedInTest?.until ? 'ChangeFeedInTest' : 'StartFeedInTest', limit);
+    }
+    get('testApply').addEventListener('click', () => sendTest(false));
+    get('testStop').addEventListener('click', () => sendTest(true));
 
     function renderHeaderStatus(pause) {
         const pv = get('status');

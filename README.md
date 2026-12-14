@@ -12,7 +12,7 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. **Negative Einspeisevergütung auf 0 begrenzen** nur aktivieren, wenn der Vertrag pro Intervall eine Untergrenze von 0 garantiert. Dann entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen.
 4. **Energieproduktion einrichten.** PV-Anlagen nur im Energie Manager erfassen. Pro Anlage sind die Leistungsvariable in Watt, eine geeignete Stellvariable für die Produktionsgrenze in Watt und die maximale Produktion erforderlich.
-5. **§9 verbinden.** Unter **Einspeisebegrenzung (§9)** im Optimierer die erlaubte Einspeisung wählen (Standard **0 W**). Sie gilt nur bei negativer effektiver Vergütung. Bei null, positiver Vergütung oder fehlenden Preisdaten ist die Vorgabe inaktiv.
+5. **§9 verbinden.** Unter **Einspeisebegrenzung (§9)** im Optimierer die erlaubte Einspeisung wählen (Standard **0 W**). Im Automatikbetrieb gilt sie nur bei negativer effektiver Vergütung. Bei null, positiver Vergütung oder fehlenden Preisdaten ist die Vorgabe inaktiv.
 
 Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manuell zuordnen.
 
@@ -25,6 +25,8 @@ Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manue
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
 
 **Automatische PV-Abregelung** schaltet die wirtschaftliche §9-Vorgabe in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+
+Der **§9-Test** oben in der Kachel begrenzt die erlaubte Netzeinspeisung für drei Minuten über den Energie Manager. Der Schieber reicht von 0 bis 10’000 W in 500-W-Schritten. Erst **Test starten** aktiviert die reale Vorgabe. Die Kachel vergleicht unter anderem Speicherleistung, Netzfluss und Wechselrichter-Sollwerte vor, während und nach dem Test. [Testablauf](ANLEITUNG.md#einspeisung-testen)
 
 Das **Protokoll** erfasst die §9-Vorgabe mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
 
