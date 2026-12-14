@@ -355,19 +355,6 @@
                 <p id="gridHistoryEmpty" class="empty" hidden>Für den Verlauf die Netzleistungsvariablen im Symcon-Archiv aufzeichnen.</p>
                 <p id="gridHistoryDirection" class="detail" hidden>Bezug − · Einspeisung +</p>
             </section>
-            <section id="batteryHistoryPanel" class="panel" aria-labelledby="batteryHistoryTitle" hidden>
-                <div class="heading"><h2 id="batteryHistoryTitle">Speicher</h2><span class="detail">Letzte 6 Stunden</span></div>
-                <dl class="battery-prices grid-metrics">
-                    <div><dt>Ladestand</dt><dd id="batteryLevel">—</dd></div>
-                    <div><dt id="houseBatteryPowerLabel">Leistung</dt><dd id="houseBatteryPower">—</dd></div>
-                </dl>
-                <progress id="houseSocMeter" class="soc-meter" max="100" aria-label="Ladestand Speicher" hidden></progress>
-                <canvas id="houseBatteryCanvas" role="img" aria-label="Ladestand des Speichers in Prozent, letzte sechs Stunden"></canvas>
-                <p id="houseBatteryEmpty" class="detail" hidden>Für den Verlauf fehlen Archivmesswerte zum Ladezustand.</p>
-                <div class="chart-notes detail">
-                    <p id="batteryHistoryStatus" hidden></p>
-                </div>
-            </section>
         </div>
         <div class="dashboard-column">
             <section id="wallboxPanel" class="panel" aria-labelledby="wallboxTitle" hidden>
@@ -410,6 +397,19 @@
                     <summary>Gelernte Ladeprofile</summary>
                     <ul id="vehicleEstimateRows" class="charging-windows detail"></ul>
                 </details>
+            </section>
+            <section id="batteryHistoryPanel" class="panel" aria-labelledby="batteryHistoryTitle" hidden>
+                <div class="heading"><h2 id="batteryHistoryTitle">Speicher</h2><span class="detail">Letzte 6 Stunden</span></div>
+                <dl class="battery-prices grid-metrics">
+                    <div><dt>Ladestand</dt><dd id="batteryLevel">—</dd></div>
+                    <div><dt id="houseBatteryPowerLabel">Leistung</dt><dd id="houseBatteryPower">—</dd></div>
+                </dl>
+                <progress id="houseSocMeter" class="soc-meter" max="100" aria-label="Ladestand Speicher" hidden></progress>
+                <canvas id="houseBatteryCanvas" role="img" aria-label="Ladestand des Speichers in Prozent, letzte sechs Stunden"></canvas>
+                <p id="houseBatteryEmpty" class="detail" hidden>Für den Verlauf fehlen Archivmesswerte zum Ladezustand.</p>
+                <div class="chart-notes detail">
+                    <p id="batteryHistoryStatus" hidden></p>
+                </div>
             </section>
         </div>
     </div>
