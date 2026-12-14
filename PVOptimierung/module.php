@@ -367,8 +367,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             return ['archive' => 0, 'missing' => [], 'external' => [], 'errors' => [$message], 'message' => $message];
         }
         $wallbox = $this->selectedWallbox($energy);
-        $sources = [...array_keys($this->configuredForecastMeters($energy)), ...$this->historyIds($energy, $wallbox),
-            $wallbox['energyVariable'] ?? 0];
+        $sources = [...array_keys($this->configuredForecastMeters($energy)), ...$this->historyIds($energy, $wallbox)];
         $outputs = $this->archivedOutputIds();
         $missing = $external = $errors = [];
         $active = 0;
@@ -572,9 +571,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $issues[] = $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
                 ? 'Wallbox-Ladepause · Externen Fahrzeug-SoC prüfen oder Auswahl löschen, um den Energie Manager zu verwenden.'
                 : 'Wallbox-Ladepause · Fahrzeug-SoC im Energie Manager oder als externe Variable zuordnen.';
-        }
-        if ($wallbox['plugVariable'] <= 1 || !IPS_VariableExists($wallbox['plugVariable']) || !is_bool($wallbox['plugged'])) {
-            $issues[] = 'Wallbox-Ladepause · Die Wallbox-Zuordnung im Energie Manager und den erkannten Steckerstatus prüfen.';
         }
         if ($this->measure($plants) === null) {
             $issues[] = 'Wallbox-Ladepause · PV-Leistung im Energie Manager unter Energieproduktion zuordnen.';
@@ -2238,14 +2234,16 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         if ($pause <= 1 || !IPS_VariableExists($pause)) {
             return 'Die Variable «Wallbox-Ladepause» fehlt in der PV-Einspeiseoptimierung.';
         }
-        if (EnergyManager::wallboxConditionsWithoutPause($energy['loads'], $wallbox['modeVariable'], $pause) !== null) {
-            return '';
+        $hints = [];
+        if (!is_bool($wallbox['plugged'])) {
+            $hints[] = 'Im Energie Manager bei «' . $wallbox['name'] . '» den Steckerstatus in der obersten UND-Gruppe auf «gleich Ein» prüfen. '
+                . 'Genau eine boolesche Variable für den Stecker verwenden, zum Beispiel «Steckerstatus» oder «Fahrzeug angeschlossen».';
         }
-
-        return 'Die Freigabebedingung für die Ladepause fehlt oder ist falsch verknüpft. '
-            . 'Im Energie Manager unter «Wallboxen» die Wallbox «' . $wallbox['name'] . '» bearbeiten. '
-            . 'Die Variable «Wallbox-Ladepause» (#' . $pause . ') der PV-Einspeiseoptimierung genau einmal '
-            . 'in der obersten UND-Gruppe auf «gleich Aus» prüfen. Bestehende Bedingungen beibehalten und «Übernehmen» klicken.';
+        if (EnergyManager::wallboxConditionsWithoutPause($energy['loads'], $wallbox['modeVariable'], $pause) === null) {
+            $hints[] = 'Im Energie Manager bei «' . $wallbox['name'] . '» die Variable «Wallbox-Ladepause» (#' . $pause
+                . ') genau einmal in der obersten UND-Gruppe auf «gleich Aus» prüfen.';
+        }
+        return implode("\n", $hints);
     }
 
     private function selectedWallbox(array $energy): ?array
@@ -2262,14 +2260,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     {
         $soc = $wallbox['socVariable'];
         $power = $wallbox['powerVariable'];
-        $meter = $wallbox['energyVariable'];
         $plug = $wallbox['plugVariable'];
-        if ($archive <= 0 || $soc <= 0 || ($power <= 0 && $meter <= 0)) {
+        if ($archive <= 0 || $soc <= 0 || $power <= 0) {
             return [];
         }
-        $key = implode(':', [$archive, $soc, $power, $meter, $plug, intdiv($now, 300), $currentSoC, $wallbox['connectedSince'] ?? 0]);
+        $key = implode(':', [$archive, $soc, $power, $plug, intdiv($now, 300), $currentSoC, $wallbox['connectedSince'] ?? 0]);
         $cache = json_decode($this->GetBuffer('VehicleLearning'), true) ?? [];
-        $sameSource = ($cache['source'] ?? null) === [$archive, $soc, $power, $meter, $plug];
+        $sameSource = ($cache['source'] ?? null) === [$archive, $soc, $power, $plug];
         if ($sameSource && ($cache['key'] ?? null) === $key && $now < ($cache['validUntil'] ?? 0)) {
             return $cache['sessions'];
         }
@@ -2288,7 +2285,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 // Reuse older connections during this charge. Rebuild once daily and on plug changes.
                 $reuse = $sameSource && $lastPlug !== null && ($cache['lastPlug'] ?? null) === $lastPlug
                     && ($cache['day'] ?? null) === intdiv($now, 86400);
-                // Once the last SoC has had time to settle, unchanged readings need no new meter scan.
+                // Once the last SoC has had time to settle, unchanged readings need no new power scan.
                 $socKey = hash('sha256', serialize([array_column($socRows, 'TimeStamp'), array_column($socRows, 'Value')]));
                 if ($reuse && ($cache['socKey'] ?? null) === $socKey && ($currentSoC === null || $currentSoC === (float) $latestSoC)
                     && ($cache['readAt'] ?? 0) >= $socRows[array_key_last($socRows)]['TimeStamp'] + 900) {
@@ -2305,8 +2302,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                     $from = $lastPlug;
                 }
                 if (count($socRows) >= 2) {
-                    $energy = VehicleChargingHistory::vehicleMeter(
-                        ArchiveHistory::chargingReadings($archive, $meter, $from, $now, $socRows),
+                    $energy = VehicleChargingHistory::energyFromPower(
                         ArchiveHistory::chargingReadings($archive, $power, $from, $now, $socRows),
                         $now
                     );
@@ -2320,7 +2316,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->SetBuffer('VehicleLearning', json_encode([
             'socKey' => $socKey ?? null, 'readAt' => $now,
             'lastPlug' => $lastPlug ?? null, 'day' => intdiv($now, 86400),
-            'key' => $key, 'source' => [$archive, $soc, $power, $meter, $plug], 'sessions' => $sessions, 'validUntil' => $validUntil,
+            'key' => $key, 'source' => [$archive, $soc, $power, $plug], 'sessions' => $sessions, 'validUntil' => $validUntil,
         ], JSON_THROW_ON_ERROR));
         return $sessions;
     }
@@ -2511,6 +2507,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $wallbox === null => count($energy['wallboxes']) > 1
                 ? 'Wallbox in der Konfiguration auswählen' : 'Wallbox im Energie Manager einrichten',
             $wallbox['mode'] !== EnergyManager::LOAD_AUTOMATIC => 'Energie Manager regelt · Wallbox ausserhalb von Automatisch',
+            !is_bool($wallbox['plugged']) => 'Steckerbedingung im Energie Manager prüfen',
             $conditions === null => 'Ladepause im Energie Manager verknüpfen',
             $plan !== null => 'Ladepause vor negativer Einspeisevergütung',
             $price !== null && $price < 0 => 'Minuspreisfenster · Energie Manager regelt',

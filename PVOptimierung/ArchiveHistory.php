@@ -24,7 +24,7 @@ final class ArchiveHistory
         return self::rows($archive, $id, $from, $to, false);
     }
 
-    /** Stream the high-frequency meter in bounded chunks, skipping days without SoC data. */
+    /** Stream the charging power samples in bounded chunks, skipping days without SoC data. */
     public static function chargingReadings(int $archive, int $id, int $from, int $to, array $socRows): \Generator
     {
         if ($archive <= 0 || $id <= 0 || !IPS_VariableExists($id) || !@AC_GetLoggingStatus($archive, $id)) {
@@ -36,7 +36,7 @@ final class ArchiveHistory
             if ($time + 900 <= $end || $end >= $to) {
                 continue;
             }
-            // Include neighbouring samples for interpolation and the power-only fallback.
+            // Include neighbouring samples for power integration at SoC timestamps.
             $start = max($end + 1, $time - 3600);
             $end = min($to, $start + 43200 - 1);
             yield from self::rows($archive, $id, $start, $end, false);

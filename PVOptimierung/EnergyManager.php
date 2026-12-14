@@ -90,14 +90,12 @@ final class EnergyManager
                         'command' => $command,
                     ];
                     if ($group === 'EVs') {
-                        $openWB = ($row['Template'] ?? '') === 'openwb###series2' ? (int) ($row['InstanceID'] ?? 0) : 0;
                         $wallboxes[$mode] = $loads[$mode] + [
                             'enable' => self::ident($instance, 'CheapChargeActive' . $id),
                             'overnight' => self::ident($instance, 'OvernightChargeActive' . $id),
                             'lockedUntil' => ($row['ForceCondition'] ?? false) ? 0 : (int) self::number(self::ident($instance, 'LockedUntil' . $id)),
                             'socVariable' => (int) ($row['SoC'] ?? 0),
-                            'plugVariable' => self::ident($openWB, 'PlugState'),
-                            'energyVariable' => self::ident($openWB, 'Imported'),
+                            'plugVariable' => self::plugFromCondition($row['Condition'] ?? []),
                             'minimumPower' => 230.0 * (float) ($row['MinChargingCurrent'] ?? 0) * (int) ($row['Phases'] ?? 0),
                             'maximumPower' => 230.0 * (float) ($row['MaxChargingCurrent'] ?? 0) * (int) ($row['Phases'] ?? 0),
                         ];
@@ -186,6 +184,37 @@ final class EnergyManager
             }
         }
         return $variables;
+    }
+
+    // Only explicit Boolean = true checks in the top-level AND group are eligible.
+    public static function plugFromCondition(mixed $condition): int
+    {
+        $groups = is_string($condition) ? json_decode($condition, true) : $condition;
+        $options = [];
+        foreach (is_array($groups) ? $groups : [] as $group) {
+            if (($group['id'] ?? null) !== 0 || ($group['operation'] ?? null) !== 0) {
+                continue;
+            }
+            foreach ($group['rules']['variable'] ?? [] as $rule) {
+                $id = (int) ($rule['variableID'] ?? 0);
+                if (($rule['type'] ?? null) === 0 && ($rule['comparison'] ?? null) === 0
+                    && ($rule['value'] ?? null) === true && $id > 1 && IPS_VariableExists($id)
+                    && IPS_GetVariable($id)['VariableType'] === 0) {
+                    // A general permission or a timer can also be true. Never infer a plug from that alone.
+                    $object = IPS_GetObject($id);
+                    foreach ([$object['ObjectIdent'] ?? '', IPS_GetName($id)] as $label) {
+                        $key = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string) $label));
+                        if (in_array($key, ['plugstate', 'plugstatus', 'plugged', 'pluggedin', 'ispluggedin',
+                            'vehicleconnected', 'carconnected', 'evconnected', 'steckerstatus', 'steckerzustand',
+                            'steckereingesteckt', 'fahrzeugangeschlossen', 'fahrzeugverbunden', 'kabelangeschlossen'], true)) {
+                            $options[$id] = $id;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return count($options) === 1 ? reset($options) : 0;
     }
 
     public static function wallboxConditionsWithoutPause(array $loads, int $mode, int $pause): ?array

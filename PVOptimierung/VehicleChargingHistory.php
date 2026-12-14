@@ -45,25 +45,8 @@ final class VehicleChargingHistory
         return $windows;
     }
 
-    public static function vehicleMeter(iterable $meter, iterable $power, int $now): \Generator
-    {
-        $count = 0;
-        foreach ($meter as $row) {
-            if (++$count === 1) {
-                $first = $row;
-                continue;
-            }
-            if ($count === 2) {
-                yield $first;
-            }
-            yield $row;
-        }
-        if ($count < 2) {
-            yield from self::energyFromPower($power, $now);
-        }
-    }
-
-    private static function energyFromPower(iterable $powerRows, int $now): \Generator
+    // Integrate the last measured watts over each actual interval (W × s → kWh).
+    public static function energyFromPower(iterable $powerRows, int $now): \Generator
     {
         $energy = 0.0;
         $previous = null;
