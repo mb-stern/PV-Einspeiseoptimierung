@@ -246,7 +246,7 @@
                     <div><div id="todayForecastLabel" class="detail">Prognose heute</div><output id="todayForecast" aria-labelledby="todayForecastLabel">—</output><div id="todayForecastDetail" class="detail" hidden></div></div>
                     <div><div id="tomorrowForecastLabel" class="detail">Prognose morgen</div><output id="tomorrow" aria-labelledby="tomorrowForecastLabel">—</output><div id="tomorrowForecastDetail" class="detail" hidden></div></div>
                     <div class="forecast-annotation detail">
-                        <div class="forecast-source"><span id="source">—</span><span id="sharedForecastEfficiency" hidden></span></div>
+                        <div id="forecastSource" class="forecast-source"><span id="source">—</span><span id="sharedForecastEfficiency" hidden></span></div>
                         <details id="forecastGroups" hidden><summary>Gruppen vergleichen</summary><div class="detail" id="groupValues"></div></details>
                         <span id="nextForecast" hidden></span>
                     </div>
@@ -488,6 +488,7 @@
         renderHeaderStatus(pause);
         get('source').textContent = state.forecastLabel || 'Keine Prognosequelle';
         const groups = state.forecastGroups || [];
+        get('forecastSource').hidden = groups.length > 1;
         const requests = groups.flatMap(group => group.requests || []);
         const scheduled = time => date(time) + ' ' + hour(time);
         get('forecastGroups').hidden = groups.length < 2 && requests.length < 2;
