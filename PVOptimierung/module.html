@@ -69,6 +69,8 @@
     #dailyPanel { container-type: inline-size; }
     .solar-measurements { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
     .forecast-annotation { grid-column: 1 / -1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+    #groupValues > div { margin-top: 6px; }
+    #groupValues > div > div { color: var(--ink); }
     .forecast-source { display: flex; flex-wrap: wrap; gap: 4px 12px; }
     .price-current { margin: 8px 0; }
     .metric-line { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; margin: 4px 0 0; }
@@ -486,7 +488,9 @@
         renderHeaderStatus(pause);
         get('source').textContent = state.forecastLabel || 'Keine Prognosequelle';
         const groups = state.forecastGroups || [];
-        get('forecastGroups').hidden = groups.length < 2;
+        const requests = groups.flatMap(group => group.requests || []);
+        const scheduled = time => date(time) + ' ' + hour(time);
+        get('forecastGroups').hidden = groups.length < 2 && requests.length < 2;
         get('groupValues').replaceChildren(...groups.map(group => {
             const row = document.createElement('div');
             const energy = value => Number.isFinite(value) ? value.toFixed(1).replace('.', ',') + ' kWh' : '—';
@@ -494,11 +498,20 @@
                 : group.enabled ? 'Faktor ' + group.factor.toFixed(3).replace('.', ',') : 'Korrektur aus';
             row.textContent = group.name + ' · Heute ' + energy(group.today) + ' · Morgen ' + energy(group.tomorrow)
                 + ' · ' + correction + ' · ' + group.days + ' Vergleichstage';
+            for (const request of group.requests || []) {
+                const line = document.createElement('div');
+                line.textContent = request.provider + ' · ' + (Number.isFinite(request.time)
+                    ? 'Nächster Abruf ' + scheduled(request.time) : 'Kein Abruf geplant');
+                row.append(line);
+            }
             return row;
         }));
         const nextForecast = get('nextForecast');
         nextForecast.hidden = !Number.isFinite(state.nextForecast);
-        nextForecast.textContent = nextForecast.hidden ? '' : 'Nächster Abruf ' + date(state.nextForecast) + ' ' + hour(state.nextForecast);
+        const providers = new Set(requests.filter(request => Number.isFinite(request.time)
+            && Math.floor(request.time / 60) === Math.floor(state.nextForecast / 60)).map(request => request.provider));
+        nextForecast.textContent = nextForecast.hidden ? '' : ['Nächster Abruf', [...providers].join(' + '),
+            scheduled(state.nextForecast)].filter(Boolean).join(' ');
         updateForecastControls();
         for (const id of ['marketError', 'forecastError']) {
             get(id).textContent = state[id] || '';

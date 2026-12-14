@@ -1287,18 +1287,18 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->syncInputSubscriptions($energy, $plants);
         $meters = $this->forecastMeters($plants);
         $groups = [];
-        foreach ($this->forecastSources($today->getTimezone()) as $source) {
+        $sources = $this->forecastSources($today->getTimezone());
+        $schedule = $this->forecastSchedule($state, (new DateTimeImmutable('@' . $now))->setTimezone($today->getTimezone()), $sources);
+        foreach ($sources as $source) {
             $groups[$source['group']][] = $source;
         }
         $views = $summaries = [];
         foreach (($groups ?: [1 => []]) as $group => $sources) {
             $view = $this->calibratedGroup($state, $meters, $today, $now, $group, $sources);
             $views[$group] = $view;
-            $summaries[] = $view['summary'];
+            $summaries[] = $view['summary'] + ['requests' => $schedule['requests'][$group] ?? []];
         }
         $forecast = $this->combineForecasts($views);
-        $nextForecast = $forecast['hasSources']
-            ? $this->forecastSchedule($state, (new DateTimeImmutable('@' . $now))->setTimezone($today->getTimezone()))['next'] : null;
         $mixedForecast = $forecast['mixed'];
         $hourlyForecast = $forecast['hourly'];
         $tomorrow = $mixedForecast[1]['value'];
@@ -1433,7 +1433,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             ],
             'batteryHistory' => $batteryHistory,
             'forecastLabel' => $forecastLabel, 'forecastGroups' => $summaries,
-            'nextForecast' => $nextForecast,
+            'nextForecast' => $schedule['next'],
             'forecastCorrection' => $appliedCalibration,
             'forecastChart' => $forecast['hasSources'] ? ['rows' => $mixedForecast, 'hours' => $hourlyForecast] : null,
             'prices' => $graphPrices,
@@ -1538,9 +1538,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
     }
 
-    private function forecastSchedule(array $state, DateTimeImmutable $now): array
+    private function forecastSchedule(array $state, DateTimeImmutable $now, ?array $sources = null): array
     {
-        $sources = $this->forecastSources($now->getTimezone());
+        $sources ??= $this->forecastSources($now->getTimezone());
         $days = array_map(static fn(int $offset): DateTimeImmutable => $now->setTime(0, 0)->modify($offset . ' days'), [-1, 0, 1, 2]);
         $format = static fn(int $time, string $format): string => (new DateTimeImmutable('@' . $time))->setTimezone($now->getTimezone())->format($format);
         $lines = [];
@@ -1556,7 +1556,14 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             }
         }
         $next = null;
+        $requests = [];
         foreach ($sources as $source) {
+            $group = $source['group'];
+            $index = count($requests[$group] ?? []);
+            $requests[$group][] = [
+                'provider' => ForecastSources::PROVIDERS[$source['provider']] ?? $source['label'],
+                'time' => null,
+            ];
             if (ForecastSources::credentialIssue($source) !== '' || (!$source['daylight'] && $source['schedule'] === null)) {
                 continue;
             }
@@ -1582,6 +1589,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                     $candidate = intdiv($candidate, 86400) * 86400 + 86400;
                 }
                 if ($candidate < $window['end']) {
+                    $requests[$group][$index]['time'] = $candidate;
                     $next = min($next ?? $candidate, $candidate);
                     $caption .= ' · Nächster Abruf ' . $format($candidate, 'd.m. H:i');
                     break;
@@ -1589,7 +1597,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             }
             $lines[] = $caption;
         }
-        return ['next' => $next, 'lines' => $lines];
+        return ['next' => $next, 'lines' => $lines, 'requests' => $requests];
     }
 
     private function combineForecasts(array $views): array
