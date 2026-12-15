@@ -2,6 +2,8 @@
 
 Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und gibt dem Energie Manager die maximal erlaubte Einspeisung vor. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
 
+Der **Symcon Energie Manager** ist die einzige Datenquelle für die Börsenpreise und die Leistungsmesswerte von Netzanschluss, PV-Anlagen, Speicher und Wallbox. Die Geräte werden nur dort eingebunden. Bei Bedarf lässt sich der Fahrzeugladestand über eine externe Symcon-Variable ergänzen.
+
 Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, morgen und übermorgen. Sie kann Prognosen von Meteoblue und Solcast kombinieren und liefert Stundenwerte für die Ladeplanung der Wallbox.
 
 Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
@@ -14,7 +16,7 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. **Negative Einspeisevergütung auf 0 begrenzen** nur aktivieren, wenn der Vertrag pro Intervall eine Untergrenze von 0 garantiert. Dann entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen.
 4. **Energieproduktion einrichten.** PV-Anlagen nur im Energie Manager erfassen. Pro Anlage sind die Leistungsvariable in Watt, eine geeignete Stellvariable für die Produktionsgrenze in Watt und die maximale Produktion erforderlich.
-5. **Einspeisebegrenzung einrichten.** Unter **Einspeisebegrenzung** im Optimierer die erlaubte Einspeisung wählen (Standard **0 W**). Im Automatikbetrieb gilt sie nur bei negativer effektiver Vergütung. Bei null, positiver Vergütung oder fehlenden Preisdaten ist die Vorgabe inaktiv.
+5. **Einspeisung bei Minuspreisen begrenzen.** Im Optimierer unter **Einspeisebegrenzung** den Wert **Erlaubte Einspeisung bei negativer Vergütung** auf **0 W** belassen, wenn kein Strom ins öffentliche Netz fliessen soll. Haus und Speicher können weiterhin Solarstrom nutzen. Ist **Automatische PV-Abregelung** in der Kachel eingeschaltet, aktiviert der Optimierer die Grenze nur, wenn die Einspeisevergütung nach allen Zu- und Abschlägen negativ ist.
 
 Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manuell zuordnen.
 
