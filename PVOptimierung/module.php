@@ -269,15 +269,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupStatus') {
                 $element['caption'] = $pauseHint;
                 $element['visible'] = $pauseHint !== '';
-            } elseif (($element['name'] ?? '') === 'FeedInSetup') {
-                $watts = (int) @IPS_GetObjectIDByIdent('MaximumFeedIn', $this->InstanceID);
-                $active = (int) @IPS_GetObjectIDByIdent('MaximumFeedInActive', $this->InstanceID);
-                $element['caption'] = "Energie Manager → Konfiguration für §14a und §9 → Absolute Begrenzung (W)\n"
-                    . "Einspeisebegrenzung (§9) → Erlaubte Einspeisung (#$watts)\n"
-                    . "Einspeisebegrenzung aktiv (§9) → Einspeisebegrenzung aktiv (#$active)";
-            } elseif (($element['name'] ?? '') === 'LegacyLimits') {
-                $element['caption'] = implode("\n", $this->legacyLimitWarnings());
-                $element['visible'] = $element['caption'] !== '';
             } elseif (($element['name'] ?? '') === 'SolarForecasts') {
                 $element['values'] = $this->forecastRows();
                 $element['form'] = 'return json_decode(PVOPT_GetForecastRowForm($id, $SolarForecasts["Provider"] ?? "solcast", $SolarForecasts["LocationSource"] ?? "symcon", (bool) ($SolarForecasts["FetchDaylight"] ?? true), (bool) ($SolarForecasts["SpreadDaylight"] ?? true)), true);';

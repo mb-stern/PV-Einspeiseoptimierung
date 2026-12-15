@@ -92,16 +92,6 @@
         },
         {
             "type": "ExpansionPanel",
-            "name": "FeedInSettings",
-            "caption": "Einspeisebegrenzung",
-            "items": [
-                {"type": "Label", "caption": "Bei negativer Einspeisevergütung gibt die eingeschaltete PV-Automatik dem Energie Manager 0 W Netzeinspeisung vor. Der Energie Manager regelt die Wechselrichter. Bestehende Netzbetreibervorgaben nicht ersetzen."},
-                {"type": "Label", "name": "FeedInSetup", "caption": ""},
-                {"type": "Label", "name": "LegacyLimits", "caption": "", "visible": false}
-            ]
-        },
-        {
-            "type": "ExpansionPanel",
             "name": "PurchaseTariffSettings",
             "caption": "Bezugstarif",
             "items": [
