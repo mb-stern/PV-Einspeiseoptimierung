@@ -6,7 +6,7 @@ Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Koste
 
 Die optionale Wallboxregelung pausiert eine laufende Ladung vor einem Minuspreisfenster nur dann, wenn der erwartete Solarüberschuss im Fenster für die Restladung bis 100 % reicht. Zu Beginn des Fensters gibt das Modul die Ladung wieder frei. Ladeleistung und Priorität bleiben beim Energie Manager.
 
-Mit **PV-Einzelkachel** lassen sich Solarproduktion und Prognose, PV-Leistung, Preisübersicht, Netzanschluss, Wallbox oder Speicher einzeln in der Visualisierung platzieren. Die Gesamtansicht bleibt erhalten.
+Unter **Einzelkacheln** lassen sich Solarproduktion und Prognose, PV-Leistung, Preisübersicht, Netzanschluss, Wallbox und Speicher als Webinhalt auswählen. Jede gewählte Ansicht erscheint als Stringvariable unter der Hauptinstanz. Die Gesamtansicht bleibt erhalten.
 
 ## Version 1.0 – Initiale Version
 

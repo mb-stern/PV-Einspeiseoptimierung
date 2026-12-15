@@ -513,6 +513,20 @@
         },
         {
             "type": "ExpansionPanel",
+            "caption": "Einzelkacheln",
+            "expanded": false,
+            "items": [
+                {"type": "Label", "caption": "Für jede Auswahl entsteht unter dieser Instanz eine Stringvariable mit der Darstellung Webinhalt. Beim Abwählen wird die jeweilige Variable entfernt."},
+                {"type": "CheckBox", "name": "ShowSolar", "caption": "Solarproduktion und Prognose"},
+                {"type": "CheckBox", "name": "ShowPVPower", "caption": "PV-Leistung"},
+                {"type": "CheckBox", "name": "ShowPrices", "caption": "Preisübersicht"},
+                {"type": "CheckBox", "name": "ShowGrid", "caption": "Netzanschluss"},
+                {"type": "CheckBox", "name": "ShowWallbox", "caption": "Wallbox"},
+                {"type": "CheckBox", "name": "ShowStorage", "caption": "Speicher"}
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
             "caption": "Push-Benachrichtigungen",
             "expanded": false,
             "items": [

@@ -102,7 +102,7 @@ Die Kachel nutzt je nach Breite eine, zwei oder drei Spalten. Auf breiten Bildsc
 
 ## Einzelkacheln
 
-Für jeden gewünschten Bereich eine eigene Instanz **PV-Einzelkachel** aus der Bibliothek **PV-Einspeiseoptimierung** anlegen. Die bestehende Optimierer-Instanz als Quelle auswählen, die Ansicht festlegen und mit **Übernehmen** speichern. Anschliessend die neue Instanz in der gewünschten Kategorie der Kachel-Visualisierung platzieren. Die Gesamtansicht bleibt unabhängig davon verfügbar.
+Unter **Einzelkacheln** die gewünschten Ansichten auswählen und mit **Übernehmen** speichern. Für jede Auswahl legt die PV-Einspeiseoptimierung direkt unter der Hauptinstanz eine Stringvariable mit der Darstellung **Webinhalt** an. Die Variable in der Kachel-Visualisierung platzieren oder am gewünschten Ort verlinken. Die Gesamtansicht bleibt unabhängig davon verfügbar.
 
 | Ansicht | Inhalt |
 | --- | --- |
@@ -113,7 +113,7 @@ Für jeden gewünschten Bereich eine eigene Instanz **PV-Einzelkachel** aus der 
 | Wallbox | Ladestand, Ladevorschau, Ladeverlauf und gelernte Profile |
 | Speicher | Ladestand, Leistung und Verlauf der letzten sechs Stunden |
 
-Die Einzelkachel prüft alle 15 Sekunden den gespeicherten Stand der Quelle. Sie benötigt keine eigenen Zugangsdaten oder Archivvariablen. Bei einer fehlenden Quelle die gewählte Instanz prüfen. Fehlen Wallbox oder Speicher, die Zuordnung im Energie Manager kontrollieren.
+Die Anzeigevariablen verwenden die bereits berechneten Daten und werden höchstens einmal pro 15 Sekunden aktualisiert. Sie benötigen keine eigene Archivaufzeichnung. Beim Abwählen wird die jeweilige Anzeigevariable entfernt. Verknüpfungen auf diese Variable verlieren dabei ihr Ziel.
 
 Die Diagrammansicht kannst du in jeder Kachel unabhängig umschalten. Automatik, Ladeziel, Einspeisetest und Protokoll bleiben in der Gesamtansicht.
 

@@ -1434,10 +1434,36 @@
         }
     }
 
+    // Symcon lädt den Webinhalt bei einem neuen Variablenwert erneut.
+    const panelKey = initialState.panel ? 'PVOptimierung.view.' + initialState.instanceId + '.' + initialState.panel : null;
+    function savePanelView() {
+        if (!panelKey) return;
+        try {
+            sessionStorage.setItem(panelKey, JSON.stringify({
+                showForecastHours, forecastHourDay, vehicleGraphSoc,
+                groups: get('forecastGroups').open, profiles: get('vehicleEstimates').open
+            }));
+        } catch { /* Speicher kann in eingebetteten Ansichten gesperrt sein. */ }
+    }
+    if (panelKey) {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(panelKey)) || {};
+            showForecastHours = saved.showForecastHours === true;
+            forecastHourDay = [-1, 0, 1].includes(saved.forecastHourDay) ? saved.forecastHourDay : -1;
+            vehicleGraphSoc = saved.vehicleGraphSoc === true;
+            get('vehicleGraphSoc').setAttribute('aria-pressed', String(vehicleGraphSoc));
+            get('vehicleGraphPower').setAttribute('aria-pressed', String(!vehicleGraphSoc));
+            get('forecastGroups').open = saved.groups === true;
+            get('vehicleEstimates').open = saved.profiles === true;
+        } catch { /* Standardansicht verwenden. */ }
+        for (const id of ['forecastGroups', 'vehicleEstimates']) get(id).addEventListener('toggle', savePanelView);
+    }
+
     for (const [id, hourly] of [['forecastDayView', false], ['forecastHourView', true]]) {
         get(id).addEventListener('click', () => {
             if (showForecastHours === hourly) return;
             showForecastHours = hourly;
+            savePanelView();
             forecastDay = undefined;
             updateForecastControls();
             drawForecast();
@@ -1445,12 +1471,14 @@
     }
     forecastHourButtons.forEach((id, index) => get(id).addEventListener('click', () => {
         forecastHourDay = index - 1;
+        savePanelView();
         updateForecastControls();
         drawForecast();
     }));
     for (const showSoc of [false, true]) {
         get(showSoc ? 'vehicleGraphSoc' : 'vehicleGraphPower').addEventListener('click', () => {
             vehicleGraphSoc = showSoc;
+            savePanelView();
             get('vehicleGraphSoc').setAttribute('aria-pressed', String(showSoc));
             get('vehicleGraphPower').setAttribute('aria-pressed', String(!showSoc));
             draw();

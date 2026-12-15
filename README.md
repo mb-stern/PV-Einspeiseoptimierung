@@ -43,15 +43,11 @@ Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Mo
 
 ## Einzelkacheln
 
-Die Gesamtansicht bleibt in der **PV-Einspeiseoptimierung**. Für eine einzelne Anzeige, zum Beispiel die Wallbox in der Garage, legst du in derselben Bibliothek eine Instanz **PV-Einzelkachel** an.
+1. In der **PV-Einspeiseoptimierung** den Abschnitt **Einzelkacheln** öffnen.
+2. **Solarproduktion und Prognose**, **PV-Leistung**, **Preisübersicht**, **Netzanschluss**, **Wallbox** oder **Speicher** auswählen und mit **Übernehmen** speichern.
+3. Die gewünschten Stringvariablen mit der Darstellung **Webinhalt** direkt unter der Hauptinstanz in die Kachel-Visualisierung einbinden.
 
-1. Unter **PV-Einspeiseoptimierung** die bestehende Instanz auswählen.
-2. Unter **Ansicht** einen Bereich wählen und **Übernehmen** klicken.
-3. Die Einzelkachel in der Kachel-Visualisierung am gewünschten Ort einbinden. Für weitere Bereiche jeweils eine weitere Einzelkachel anlegen.
-
-Zur Auswahl stehen **Solarproduktion und Prognose**, **PV-Leistung**, **Preisübersicht**, **Netzanschluss**, **Wallbox** und **Speicher**. Die Ansichtsbuttons bleiben bedienbar. Automatikschalter, Ladeziel, Einspeisetest und Protokoll findest du in der Gesamtansicht.
-
-Die Einzelkacheln lesen alle 15 Sekunden die bereits berechneten Daten. Sie starten keine zusätzlichen Geräte-, Archiv- oder Prognoseabfragen.
+Standardmässig ist keine Einzelkachel ausgewählt. Beim Abwählen entfernt das Modul die jeweilige Anzeigevariable. Die Gesamtansicht bleibt erhalten. Die Diagramme nutzen die bereits berechneten Daten und lösen keine zusätzlichen Geräte-, Archiv- oder Prognoseabfragen aus.
 
 ## Optionale Funktionen
 
