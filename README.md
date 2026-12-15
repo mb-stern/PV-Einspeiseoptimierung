@@ -10,7 +10,7 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 
 ## Einrichtung
 
-Voraussetzung ist **Symcon ab 8.1** mit einem aktuellen [Energie Manager](https://www.symcon.de/de/module-store/de-symcon-energyoptimizer/). Für die PV-Abregelung muss der Energie Manager unter §9 **Absolute Begrenzung (W)** und **Einspeisebegrenzung aktiv** anbieten. Die Kachel nutzt ab Symcon 9.1 zusätzlich den [HTML-Vollbildmodus](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/setvisualizationtype/).
+Voraussetzung ist **Symcon ab 8.1** mit einem aktuellen [Energie Manager](https://www.symcon.de/de/module-store/de-symcon-energyoptimizer/). Für die PV-Abregelung muss der Energie Manager unter §9 den Eingabetyp **Absolute Begrenzung (W)** anbieten. Dort sind die beiden Variablen **Erlaubte Einspeisung** und **Einspeisebegrenzung aktiv** zuzuordnen. Die Kachel nutzt ab Symcon 9.1 zusätzlich den [HTML-Vollbildmodus](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/setvisualizationtype/).
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Einspeiseoptimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Einspeiseoptimierung** anlegen.
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
