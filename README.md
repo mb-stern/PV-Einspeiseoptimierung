@@ -41,6 +41,18 @@ Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Mo
 
 **Konfiguration prüfen** zeigt fehlende Messwerte und den passenden Menüpunkt. Fehlende externe Aufzeichnungen sind mit Name und ID aufgeführt. Für die meisten genügt **Energie Manager → Energie-Assistent → Archivierung**. Steckerstatus und ein separat gewählter Fahrzeug-SoC werden direkt im Symcon-Archiv aufgezeichnet, wenn du sie dort aktivierst.
 
+## Einzelkacheln
+
+Die Gesamtansicht bleibt in der **PV-Einspeiseoptimierung**. Für eine einzelne Anzeige, zum Beispiel die Wallbox in der Garage, legst du in derselben Bibliothek eine Instanz **PV-Einzelkachel** an.
+
+1. Unter **PV-Einspeiseoptimierung** die bestehende Instanz auswählen.
+2. Unter **Ansicht** einen Bereich wählen und **Übernehmen** klicken.
+3. Die Einzelkachel in der Kachel-Visualisierung am gewünschten Ort einbinden. Für weitere Bereiche jeweils eine weitere Einzelkachel anlegen.
+
+Zur Auswahl stehen **Solarproduktion und Prognose**, **PV-Leistung**, **Preisübersicht**, **Netzanschluss**, **Wallbox** und **Speicher**. Die Ansichtsbuttons bleiben bedienbar. Automatikschalter, Ladeziel, Einspeisetest und Protokoll findest du in der Gesamtansicht.
+
+Die Einzelkacheln lesen alle 15 Sekunden die bereits berechneten Daten. Sie starten keine zusätzlichen Geräte-, Archiv- oder Prognoseabfragen.
+
 ## Optionale Funktionen
 
 - **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Neue Daten von Meteoblue und Solcast fliessen sofort in die laufende Stunde und die weiteren Prognosen ein. Die Stundenansicht fasst dafür jeweils zwei Solcast-Halbstunden zusammen. Solcast kann schon ab dem ersten Morgenabruf einbezogen werden, auch wenn die Nachtwerte fehlen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.

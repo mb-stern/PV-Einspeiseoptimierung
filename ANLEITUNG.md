@@ -100,6 +100,23 @@ Mit **Stundenwerte (PV Pro 1h)** enthält ein Meteoblue-Abruf Stunden- und Tages
 
 Die Kachel nutzt je nach Breite eine, zwei oder drei Spalten. Auf breiten Bildschirmen stehen Solarproduktion und PV-Leistung, Preisübersicht und Netzanschluss sowie Wallbox und Speicher in drei unabhängigen Spalten. Der Abstand zwischen den Kacheln einer Spalte bleibt gleich, wenn eine andere Spalte höher wird. Der Netzanschluss zeigt die letzten sechs Stunden. Im Fenster **Solarproduktion** stehen der bisher gemessene Tagesertrag und die Prognosen für heute und morgen in kWh über dem Diagramm. Unter den Tageswerten stehen Anbieter und Zeitpunkt des nächsten Abrufs. Fallen mehrere Abrufe in dieselbe Minute, nennt die Kachel alle beteiligten Anbieter. **Gruppen vergleichen** zeigt den nächsten Termin je Quelle. **PV-Leistung** zeigt die aktuelle Gesamtleistung, Fünf-Minuten-Mittel in kW aus dem Archiv und die Leistung je Anlage. Die Zeitachse folgt Sonnenaufgang und Sonnenuntergang aus dem Symcon-Standort. Fehlen diese Zeiten, steht der bisherige Tagesverlauf zur Verfügung. Die aktuelle Einspeisevergütung steht in der **Preisübersicht** über der Grafik. Die Titelzeile zeigt den Status der Einspeisebegrenzung und der Wallbox bei genügend Platz nebeneinander. Bei aktiver Einspeisebegrenzung nennt sie das voraussichtliche Ende des laufenden Minuspreisfensters. Eine aktive Wallbox-Ladepause endet mit dem Beginn des geplanten Minuspreisfensters. Der **Speicher** steht unter der Wallbox und zeigt den aktuellen Ladezustand in Prozent und die Lade- oder Entladeleistung in kW nebeneinander. Die Verlaufsgrafik zeigt den Ladezustand der letzten sechs Stunden aus dem Symcon-Archiv. Ein gemeinsamer Wirkungsgrad steht klein unter den Prognosen. Bei abweichenden Wirkungsgraden oder Prognosefaktoren stehen die Werte beim jeweiligen Tageswert. Die Neuberechnung der Korrektur verursacht keinen zusätzlichen Abruf. Änderungen der angewendeten Korrektur stehen im **Protokoll** oben in der Kachel. Die Kachel übernimmt Text, Akzent und Hintergrund aus dem Symcon-Design. Für die Vollbildansicht steht der HTML-SDK-Vollbildmodus ab Symcon 9.1 zur Verfügung. [Symcon HTML-SDK](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/html-sdk/)
 
+## Einzelkacheln
+
+Für jeden gewünschten Bereich eine eigene Instanz **PV-Einzelkachel** aus der Bibliothek **PV-Einspeiseoptimierung** anlegen. Die bestehende Optimierer-Instanz als Quelle auswählen, die Ansicht festlegen und mit **Übernehmen** speichern. Anschliessend die neue Instanz in der gewünschten Kategorie der Kachel-Visualisierung platzieren. Die Gesamtansicht bleibt unabhängig davon verfügbar.
+
+| Ansicht | Inhalt |
+| --- | --- |
+| Solarproduktion und Prognose | Gemessener Ertrag und Prognose mit Tages- und Stundenansicht |
+| PV-Leistung | Aktuelle Leistung, Tagesverlauf und einzelne Anlagen |
+| Preisübersicht | Aktuelle Einspeisevergütung und Preisverlauf |
+| Netzanschluss | Netzleistung, Hausverbrauch, Bezugstarif und Verlauf |
+| Wallbox | Ladestand, Ladevorschau, Ladeverlauf und gelernte Profile |
+| Speicher | Ladestand, Leistung und Verlauf der letzten sechs Stunden |
+
+Die Einzelkachel prüft alle 15 Sekunden den gespeicherten Stand der Quelle. Sie benötigt keine eigenen Zugangsdaten oder Archivvariablen. Bei einer fehlenden Quelle die gewählte Instanz prüfen. Fehlen Wallbox oder Speicher, die Zuordnung im Energie Manager kontrollieren.
+
+Die Diagrammansicht kannst du in jeder Kachel unabhängig umschalten. Automatik, Ladeziel, Einspeisetest und Protokoll bleiben in der Gesamtansicht.
+
 ## Einspeisung testen
 
 1. Bei Sonne und PV-Überschuss warten, bis der Speicher lädt. **Automatische PV-Abregelung** einschalten. Der Test benötigt eine gültige Vergütung von mindestens null, Netzmesswerte, die Zuordnung der Einspeisebegrenzung in Watt und eine steuerbare PV-Anlage im Energie Manager.

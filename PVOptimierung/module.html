@@ -201,11 +201,18 @@
         .dashboard-column:nth-child(2) { flex-grow: 1.1; }
         .dashboard-column:not(:has(> .panel:not([hidden]))) { display: none; }
     }
+    main.single { padding: 0; }
+    .single .dashboard { display: block; margin: 0; }
+    .single .dashboard-column { display: contents; }
+    .single .panel { border: 0; background: transparent; }
+    .single header, .single #testPanel, .single .dashboard-column > section:not(.selected-panel) { display: none; }
+    #panelMessage { margin: 0; padding: 12px; }
     [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main aria-label="PV-Einspeiseoptimierung">
+    <p id="panelMessage" class="detail" role="status" hidden></p>
     <header>
         <div class="control">
             <div class="switch-with-hint">
@@ -328,7 +335,7 @@
             </section>
         </div>
         <div class="dashboard-column">
-            <section class="panel" aria-labelledby="priceTitle">
+            <section id="pricePanel" class="panel" aria-labelledby="priceTitle">
                 <div class="heading"><h2 id="priceTitle">Preisübersicht</h2><span class="detail readout" id="priceReadout"></span></div>
                 <div class="price-current">
                     <div id="compensationLabel" class="detail">Aktuelle Einspeisevergütung</div>
@@ -466,6 +473,18 @@
         }
         if (!next || typeof next !== 'object') return;
         state = next;
+        if (state.panel) {
+            const main = document.querySelector('main');
+            main.classList.add('single');
+            const panels = [...main.querySelectorAll('.dashboard-column > section')];
+            const selected = panels.find(panel => panel.id === state.panel);
+            for (const panel of panels) panel.classList.toggle('selected-panel', panel === selected);
+            const message = get('panelMessage');
+            message.textContent = state.panelMessage || '';
+            message.hidden = !message.textContent;
+            main.querySelector('.dashboard').hidden = !message.hidden;
+            if (!message.hidden) return;
+        }
         for (const control of switches) {
             if (control.requested !== null && state[control.key] === control.requested) {
                 clearTimeout(control.timeout);
@@ -579,8 +598,15 @@
             get(id).textContent = state[id] || '';
             get(id).hidden = !state[id];
         }
-        renderJournal();
+        if (!state.panel) renderJournal();
         draw();
+        if (state.panel && get(state.panel)?.hidden) {
+            const message = get('panelMessage');
+            message.textContent = state.panel === 'wallboxPanel' && state.hasWallbox
+                ? 'Bitte die Wallbox in der PV-Einspeiseoptimierung auswählen.'
+                : get(state.panel).querySelector('h2').textContent + ' · Keine Daten verfügbar. Bitte die Zuordnung im Energie Manager prüfen.';
+            message.hidden = false;
+        }
     }
 
     function renderDailyForecast(outputId, detailId, energy, offset) {
@@ -772,7 +798,7 @@
 
         const target = wallbox.target ?? 100;
         const goal = get('chargeGoal');
-        goal.hidden = !wallbox.connection;
+        goal.hidden = !!state.panel || !wallbox.connection;
         const key = [wallbox.connection, wallbox.override, target].join(':');
         if (goal.dataset.key !== key) {
             goal.dataset.key = key;

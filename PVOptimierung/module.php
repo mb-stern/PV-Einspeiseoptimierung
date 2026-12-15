@@ -757,6 +757,33 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $result;
     }
 
+    // Einzelkacheln lesen nur die fertige Ansicht. Kein Regelzyklus oder Archivabruf.
+    public function GetPanelData(string $panel): string
+    {
+        $fields = match ($panel) {
+            'dailyPanel' => ['todayForecast', 'tomorrow', 'forecastChart', 'forecastGroups', 'forecastLabel',
+                'forecastError', 'forecastEfficiency', 'nextForecast', 'measuredSolar'],
+            'pvPowerPanel' => ['power', 'plants', 'measuredSolar'],
+            'pricePanel' => ['prices', 'priceChartEnd', 'compensation', 'market', 'marketError', 'hknSurcharge'],
+            'integrationPanel' => ['integration', 'hasWallbox'],
+            'wallboxPanel' => ['wallbox', 'wallboxControl', 'wallboxStatus', 'wallboxPause', 'hasWallbox'],
+            'batteryHistoryPanel' => ['batteryHistory'],
+            default => [],
+        };
+        $tile = json_decode($this->ReadAttributeString('Tile'), true) ?? [];
+        $data = ['panel' => $panel] + array_intersect_key($tile, array_flip(['now', 'zone', 'currency', ...$fields]));
+        if (!$fields) {
+            $data['panelMessage'] = 'Bitte eine gültige Ansicht auswählen.';
+        } elseif (!isset($tile['now'])) {
+            $data['panelMessage'] = 'Warte auf Daten der PV-Einspeiseoptimierung.';
+        } elseif ($panel === 'dailyPanel') {
+            unset($data['measuredSolar']['power']);
+        } elseif ($panel === 'pvPowerPanel') {
+            unset($data['measuredSolar']['hours']);
+        }
+        return json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+    }
+
     public function GetVisualizationTile(): string
     {
         $tile = json_decode($this->ReadAttributeString('Tile'), true) ?? [];
