@@ -44,10 +44,12 @@ Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Mo
 ## Einzelkacheln
 
 1. In der **PV-Einspeiseoptimierung** den Abschnitt **Einzelkacheln** öffnen.
-2. **Solarproduktion und Prognose**, **PV-Leistung**, **Preisübersicht**, **Netzanschluss**, **Wallbox** oder **Speicher** auswählen und mit **Übernehmen** speichern.
-3. Die gewünschten Stringvariablen mit der Darstellung **Webinhalt** direkt unter der Hauptinstanz in die Kachel-Visualisierung einbinden.
+2. Die gewünschten Schalter und Anzeigen auswählen und mit **Übernehmen** speichern.
+3. Die neu angelegten Variablen unter der Hauptinstanz in der Kachel-Visualisierung platzieren.
 
-Standardmässig ist keine Einzelkachel ausgewählt. Beim Abwählen entfernt das Modul die jeweilige Anzeigevariable. Die Gesamtansicht bleibt erhalten. Die Diagramme nutzen die bereits berechneten Daten und lösen keine zusätzlichen Geräte-, Archiv- oder Prognoseabfragen aus.
+**Automatische PV-Abregelung** und **Automatische Wallboxregelung** sind native Symcon-Schalter. Sie bedienen dieselben Automatiken wie die Gesamtansicht. **Protokoll**, **Solarproduktion und Prognose**, **PV-Leistung**, **Preisübersicht**, **Netzanschluss**, **Wallbox** und **Speicher** sind Stringvariablen mit der Darstellung **Webinhalt**.
+
+Standardmässig ist keine Einzelkachel ausgewählt. Beim Abwählen entfernt das Modul die jeweilige Variable. Der Zustand der Automatik und die Gesamtansicht bleiben erhalten. Die Diagramme passen ihre Höhe dem verfügbaren Platz an und lösen keine zusätzlichen Geräte-, Archiv- oder Prognoseabfragen aus.
 
 ## Optionale Funktionen
 

@@ -24,7 +24,12 @@ use PVOptimization\VehicleChargingHistory;
 
 class PVEinspeiseoptimierung extends IPSModuleStrict
 {
+    private const CONTROL_SWITCHES = [
+        'FeedInControl' => ['Automatische PV-Abregelung', 200],
+        'WallboxControl' => ['Automatische Wallboxregelung', 201],
+    ];
     private const WEB_PANELS = [
+        'Journal' => ['journalPanel', 'Protokoll', 202],
         'Solar' => ['dailyPanel', 'Solarproduktion und Prognose', 210],
         'PVPower' => ['pvPowerPanel', 'PV-Leistung', 220],
         'Prices' => ['pricePanel', 'Preisübersicht', 230],
@@ -49,7 +54,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     public function Create(): void
     {
         parent::Create();
-        foreach (self::WEB_PANELS as $key => $_) {
+        foreach (self::CONTROL_SWITCHES + self::WEB_PANELS as $key => $_) {
             $this->RegisterPropertyBoolean('Show' . $key, false);
         }
         $this->RegisterPropertyString('Currency', 'EUR');
@@ -113,6 +118,17 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->SetBuffer('ArchiveSelection', '');
         $this->SetBuffer('VehicleLearning', '');
         $this->removeObsoleteVariables();
+        foreach (self::CONTROL_SWITCHES as $key => [$name, $position]) {
+            $show = $this->ReadPropertyBoolean('Show' . $key);
+            $ident = 'Set' . $key;
+            $this->MaintainVariable($ident, $name, VARIABLETYPE_BOOLEAN, [
+                'PRESENTATION' => VARIABLE_PRESENTATION_SWITCH,
+            ], $position, $show);
+            if ($show) {
+                $this->EnableAction($ident);
+                $this->setChanged($ident, $this->ReadAttributeBoolean($key));
+            }
+        }
         $this->SetBuffer('NextWebPanels', '');
         foreach (self::WEB_PANELS as $key => [, $caption, $position]) {
             $this->MaintainVariable('Web' . $key, $caption, VARIABLETYPE_STRING, [
@@ -276,8 +292,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $pauseHint = $this->wallboxPauseHint($energy);
         $hasWallbox = ($energy['configuredWallboxes'] ?? 0) > 0;
         foreach ($this->formFields($form['elements']) as &$element) {
-            if (($element['name'] ?? '') === 'ShowWallbox') {
-                $element['visible'] = $hasWallbox || $this->ReadPropertyBoolean('ShowWallbox');
+            if (in_array($element['name'] ?? '', ['ShowWallbox', 'ShowWallboxControl'], true)) {
+                $element['visible'] = $hasWallbox || $this->ReadPropertyBoolean($element['name']);
             }
             if (($element['name'] ?? '') === 'PeakPushVisualizations' && !$hasWallbox) {
                 foreach ($element['columns'] as &$column) {
@@ -780,24 +796,28 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     private function updateWebPanels(array $tile): void
     {
         $now = time();
-        if ($now < (int) $this->GetBuffer('NextWebPanels')) {
-            return;
-        }
+        $due = $now >= (int) $this->GetBuffer('NextWebPanels');
         $template = null;
         foreach (self::WEB_PANELS as $key => [$panel]) {
-            if (!$this->ReadPropertyBoolean('Show' . $key)) {
+            if ((!$due && $key !== 'Journal') || !$this->ReadPropertyBoolean('Show' . $key)) {
+                continue;
+            }
+            if ($key === 'Journal' && !isset($tile['controlJournal'])) {
                 continue;
             }
             $template ??= file_get_contents(__DIR__ . '/module.html');
             $data = $this->panelData($panel, $tile);
             $this->setChanged('Web' . $key, str_replace('__PV_INITIAL_DATA__', $data, $template));
         }
-        $this->SetBuffer('NextWebPanels', (string) ($now + 15));
+        if ($due) {
+            $this->SetBuffer('NextWebPanels', (string) ($now + 15));
+        }
     }
 
     private function panelData(string $panel, array $tile): string
     {
         $fields = match ($panel) {
+            'journalPanel' => ['controlJournal'],
             'dailyPanel' => ['todayForecast', 'tomorrow', 'forecastChart', 'forecastGroups', 'forecastLabel',
                 'forecastError', 'forecastEfficiency', 'nextForecast', 'measuredSolar'],
             'pvPowerPanel' => ['power', 'plants', 'measuredSolar'],
@@ -808,7 +828,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             default => [],
         };
         $data = ['panel' => $panel, 'instanceId' => $this->InstanceID] + array_intersect_key($tile, array_flip(['now', 'zone', 'currency', ...$fields]));
-        if (!$fields) {
+        if ($panel === 'journalPanel') {
+            // Keep the web view and its filters stable between journal changes.
+            unset($data['now']);
+        } elseif (!$fields) {
             $data['panelMessage'] = 'Bitte eine gültige Ansicht auswählen.';
         } elseif (!isset($tile['now'])) {
             $data['panelMessage'] = 'Warte auf Daten der PV-Einspeiseoptimierung.';
@@ -880,6 +903,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         try {
             $changed = $this->ReadAttributeBoolean('WallboxControl') !== $enabled;
             $this->WriteAttributeBoolean('WallboxControl', $enabled);
+            if ($this->ReadPropertyBoolean('ShowWallboxControl')) {
+                $this->setChanged('SetWallboxControl', $enabled);
+            }
             if (!$enabled) {
                 $this->writeWallboxPause(null, time());
             }
@@ -1039,6 +1065,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         try {
             if ($feedInControl !== null && $feedInControl !== $this->ReadAttributeBoolean('FeedInControl')) {
                 $this->WriteAttributeBoolean('FeedInControl', $feedInControl);
+                if ($this->ReadPropertyBoolean('ShowFeedInControl')) {
+                    $this->setChanged('SetFeedInControl', $feedInControl);
+                }
             }
             $this->scheduleInputUpdate(0);
             $stored = @$this->ReadAttributeString('State');

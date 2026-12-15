@@ -102,10 +102,15 @@ Die Kachel nutzt je nach Breite eine, zwei oder drei Spalten. Auf breiten Bildsc
 
 ## Einzelkacheln
 
-Unter **Einzelkacheln** die gewünschten Ansichten auswählen und mit **Übernehmen** speichern. Für jede Auswahl legt die PV-Einspeiseoptimierung direkt unter der Hauptinstanz eine Stringvariable mit der Darstellung **Webinhalt** an. Die Variable in der Kachel-Visualisierung platzieren oder am gewünschten Ort verlinken. Die Gesamtansicht bleibt unabhängig davon verfügbar.
+Unter **Einzelkacheln** die gewünschten Schalter und Ansichten auswählen und mit **Übernehmen** speichern. Die Variablen unter der Hauptinstanz in der Kachel-Visualisierung platzieren oder am gewünschten Ort verlinken. Die Gesamtansicht bleibt unabhängig davon verfügbar.
+
+Die beiden Schalter **Automatische PV-Abregelung** und **Automatische Wallboxregelung** sind boolesche Variablen. Sie schalten dieselbe Automatik wie die jeweiligen Buttons in der Gesamtansicht. Das Abwählen eines Schalters entfernt dessen Variable und lässt den letzten Schaltzustand bestehen.
+
+Für die folgenden Anzeigen erstellt das Modul Stringvariablen mit der Darstellung **Webinhalt**.
 
 | Ansicht | Inhalt |
 | --- | --- |
+| Protokoll | Neueste Einträge zuerst, zehn pro Seite, mit Datum und Bereich als Filter |
 | Solarproduktion und Prognose | Gemessener Ertrag und Prognose mit Tages- und Stundenansicht |
 | PV-Leistung | Aktuelle Leistung, Tagesverlauf und einzelne Anlagen |
 | Preisübersicht | Aktuelle Einspeisevergütung und Preisverlauf |
@@ -113,9 +118,9 @@ Unter **Einzelkacheln** die gewünschten Ansichten auswählen und mit **Überneh
 | Wallbox | Ladestand, Ladevorschau, Ladeverlauf und gelernte Profile |
 | Speicher | Ladestand, Leistung und Verlauf der letzten sechs Stunden |
 
-Die Anzeigevariablen verwenden die bereits berechneten Daten und werden höchstens einmal pro 15 Sekunden aktualisiert. Sie benötigen keine eigene Archivaufzeichnung. Beim Abwählen wird die jeweilige Anzeigevariable entfernt. Verknüpfungen auf diese Variable verlieren dabei ihr Ziel.
+Die Diagramme verwenden die bereits berechneten Daten und werden höchstens einmal pro 15 Sekunden aktualisiert. Das Protokoll folgt Änderungen der Einträge. Die Anzeigen benötigen keine eigene Archivaufzeichnung. Beim Abwählen wird die jeweilige Anzeigevariable entfernt. Verknüpfungen auf diese Variable verlieren dabei ihr Ziel.
 
-Die Diagrammansicht kannst du in jeder Kachel unabhängig umschalten. Automatik, Ladeziel, Einspeisetest und Protokoll bleiben in der Gesamtansicht.
+Die Diagrammansicht kannst du in jeder Kachel unabhängig umschalten. Die Diagrammhöhe passt sich dem verfügbaren Platz an. Bei sehr kleinen Kacheln oder aufgeklappten Details lässt sich der Inhalt scrollen. Ladeziel und Einspeisetest bedienst du in der Gesamtansicht.
 
 ## Einspeisung testen
 

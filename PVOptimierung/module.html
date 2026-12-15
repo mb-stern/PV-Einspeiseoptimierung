@@ -202,9 +202,27 @@
         .dashboard-column:not(:has(> .panel:not([hidden]))) { display: none; }
     }
     main.single { padding: 0; }
+    .single > .journal-dropdown { position: static; max-height: none; width: 100%; box-shadow: none; overflow: visible; }
+    .single > .journal-dropdown h2 { margin-bottom: 6px; }
+    .single > .journal-dropdown .journal-line { grid-template-columns: minmax(0, 1fr) auto; }
+    .single > .journal-dropdown .journal-line strong { grid-column: 1 / -1; grid-row: 2; }
     .single .dashboard { display: block; margin: 0; }
     .single .dashboard-column { display: contents; }
     .single .panel { border: 0; background: transparent; }
+    .single .selected-panel { overflow-wrap: anywhere; }
+    .single .heading > *, .single .control > * { min-width: 0; max-width: 100%; }
+    @media (max-height: 440px) {
+        .single .panel { padding: 5px 8px; }
+        .single :is(.ev-overview, .price-current, .solar-measurements, .charging-plan, .soc-meter) { margin-block: 4px; }
+        .single .control { margin-top: 3px; }
+        .single .control button { min-height: 32px; padding: 4px 7px; }
+        .single .charging-plan { padding-block: 4px; }
+    }
+    @media (min-width: 1240px) and (max-height: 850px) {
+        main:not(.single) { padding-block: 6px; }
+        .dashboard .panel { padding-block: 6px; }
+        .dashboard :is(.ev-overview, .price-current, .solar-measurements, .charging-plan, .soc-meter) { margin-block: 5px; }
+    }
     .single header, .single #testPanel, .single .dashboard-column > section:not(.selected-panel) { display: none; }
     #panelMessage { margin: 0; padding: 12px; }
     [hidden] { display: none !important; }
@@ -473,6 +491,20 @@
         }
         if (!next || typeof next !== 'object') return;
         state = next;
+        if (state.panel === 'journalPanel') {
+            const main = document.querySelector('main');
+            main.classList.add('single');
+            main.querySelector('.dashboard').hidden = true;
+            const journal = main.querySelector('.journal-dropdown');
+            if (journal.parentElement !== main) {
+                const title = document.createElement('h2');
+                title.textContent = 'Protokoll';
+                journal.prepend(title);
+                main.append(journal);
+            }
+            renderJournal();
+            return;
+        }
         if (state.panel) {
             const main = document.querySelector('main');
             main.classList.add('single');
@@ -1116,7 +1148,7 @@
             journalSeen = new Set(Array.isArray(saved) ? saved : keys);
             journalSeenSaved = Array.isArray(saved) ? JSON.stringify(saved) : undefined;
         }
-        if (get('journalPanel').open) visible.forEach(event => journalSeen.add(entryKey(event)));
+        if (state.panel === 'journalPanel' || get('journalPanel').open) visible.forEach(event => journalSeen.add(entryKey(event)));
         const seen = keys.filter(key => journalSeen.has(key));
         const serialized = JSON.stringify(seen);
         if (serialized !== journalSeenSaved) {
@@ -1523,11 +1555,45 @@
         renderJournal();
     });
     handleMessage(initialState);
+    // Measure the actual space used by labels and controls, including wrapped lines.
+    function fitCharts() {
+        const single = !!state.panel;
+        const wide = matchMedia('(min-width: 1240px)').matches;
+        const columns = document.querySelectorAll('.dashboard-column');
+        for (const column of columns) {
+            const graphs = [...column.querySelectorAll('canvas')].filter(canvas => canvas.clientWidth > 0);
+            if (!graphs.length) continue;
+            // Always measure from the stylesheet's normal height, never from a previous fit.
+            for (const graph of graphs) graph.style.removeProperty('height');
+            if (!single && (!wide || !get('testPanel').hidden)) {
+                continue;
+            }
+            const box = single ? graphs[0].closest('section') : column;
+            const bounds = box.getBoundingClientRect();
+            const overflow = bounds.top + window.scrollY + bounds.height + (single ? 2 : 9) - window.innerHeight;
+            if (overflow <= 0) continue;
+            const minimum = single ? 84 : 94;
+            const heights = graphs.map(graph => graph.getBoundingClientRect().height);
+            const room = heights.reduce((sum, height) => sum + Math.max(0, height - minimum), 0);
+            if (room > 0) {
+                const ratio = Math.min(1, overflow / room);
+                graphs.forEach((graph, i) => {
+                    graph.style.height = Math.floor(heights[i] - Math.max(0, heights[i] - minimum) * ratio) + 'px';
+                });
+            }
+        }
+    }
     let pending;
-    new ResizeObserver(() => {
+    function scheduleDraw() {
         cancelAnimationFrame(pending);
-        pending = requestAnimationFrame(draw);
-    }).observe(document.querySelector('main'));
+        pending = requestAnimationFrame(() => {
+            fitCharts();
+            draw();
+        });
+    }
+    const layoutObserver = new ResizeObserver(scheduleDraw);
+    document.querySelectorAll('main, .dashboard .panel, header').forEach(element => layoutObserver.observe(element));
+    window.addEventListener('resize', scheduleDraw);
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
 </script>
 </body>

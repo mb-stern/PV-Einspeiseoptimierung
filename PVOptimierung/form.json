@@ -516,7 +516,11 @@
             "caption": "Einzelkacheln",
             "expanded": false,
             "items": [
-                {"type": "Label", "caption": "Für jede Auswahl entsteht unter dieser Instanz eine Stringvariable mit der Darstellung Webinhalt. Beim Abwählen wird die jeweilige Variable entfernt."},
+                {"type": "Label", "caption": "Beim Abwählen wird die jeweilige Variable entfernt. Die Automatik bleibt in ihrem aktuellen Zustand."},
+                {"type": "CheckBox", "name": "ShowFeedInControl", "caption": "Schalter · Automatische PV-Abregelung"},
+                {"type": "CheckBox", "name": "ShowWallboxControl", "caption": "Schalter · Automatische Wallboxregelung"},
+                {"type": "Label", "caption": "Anzeigen als Webinhalt"},
+                {"type": "CheckBox", "name": "ShowJournal", "caption": "Protokoll"},
                 {"type": "CheckBox", "name": "ShowSolar", "caption": "Solarproduktion und Prognose"},
                 {"type": "CheckBox", "name": "ShowPVPower", "caption": "PV-Leistung"},
                 {"type": "CheckBox", "name": "ShowPrices", "caption": "Preisübersicht"},
