@@ -1086,7 +1086,11 @@
         time.textContent = event.end === null ? 'Seit ' + date(event.start) + ' ' + hour(event.start)
             : event.end === event.start ? date(event.start) + ' ' + hour(event.start) : intervalLabel(event);
         const title = document.createElement('strong');
-        title.textContent = event.device + ' · ' + event.action;
+        const pvMode = event.kind === 'pv' && event.device === 'Energie Manager'
+            ? /^(Automatik ein|Automatik aus) · (.+)$/.exec(event.reason) : null;
+        title.textContent = pvMode
+            ? 'PV-Abregelung · ' + pvMode[1] + ' · ' + event.action
+            : event.device + ' · ' + event.action;
         line.append(time, title);
         const info = event.status === 'info';
         if (!info && (event.kind !== 'forecast' || event.status !== 'confirmed')) {
@@ -1108,7 +1112,7 @@
             item.append(key, value);
             context.append(item);
         };
-        add(info ? 'Details' : 'Grund', event.reason);
+        add(info ? 'Details' : 'Grund', pvMode ? pvMode[2] : event.reason);
         if (event.window) {
             const label = event.kind === 'load' ? 'Minuspreisfenster' : 'Hochpreisfenster';
             const description = event.kind === 'load' ? ' · Tiefstwert ' : ' · Basisvergütung bis ';
