@@ -34,7 +34,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         ['morgen', 'TomorrowForecast', 150],
         ['übermorgen', 'DayAfterTomorrowForecast', 170],
     ];
-    private const ARCHIVED_OUTPUTS = ['CurrentPower', 'MarketPrice', 'Compensation', 'PriceAvailable'];
     private const PURCHASE_PRICE_FIELDS = [
         'PurchaseTotalPrice', 'FixedPurchasePrice', 'FixedGridPrice',
         'OffPeakTotalPrice', 'OffPeakPurchasePrice', 'OffPeakGridPrice', 'PurchasePriceAdder',
@@ -81,10 +80,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             'PRESENTATION' => VARIABLE_PRESENTATION_SLIDER, 'SUFFIX' => ' W', 'DIGITS' => 0
         ], 60);
         $this->RegisterVariableBoolean('MaximumFeedInActive', 'Einspeisebegrenzung aktiv', [], 70);
-        $this->RegisterVariableFloat('MarketPrice', 'Börsenpreis (EUR/MWh)', [], 10);
-        $this->RegisterVariableFloat('Compensation', 'Vergütung pro kWh', [], 20);
-        $this->RegisterVariableBoolean('PriceAvailable', 'Aktuelle Vergütung verfügbar', [], 40);
-        $this->RegisterVariableFloat('CurrentPower', 'PV-Leistung (kW)', [], 50);
         foreach (self::FORECAST_DAYS as [$day, $valueIdent, $position]) {
             $this->RegisterVariableFloat($valueIdent, 'Solarprognose ' . $day . ' (kWh)', [], $position);
         }
@@ -124,7 +119,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     private function removeObsoleteVariables(): void
     {
-        $obsolete = ['CurrencyCode', 'FeedInRecommended', 'RecommendationValid', 'ControlStatus', 'IntegrationStatus',
+        $obsolete = ['MarketPrice', 'Compensation', 'PriceAvailable', 'CurrentPower',
+            'CurrencyCode', 'FeedInRecommended', 'RecommendationValid', 'ControlStatus', 'IntegrationStatus',
             'TodayForecastAvailable', 'ForecastAvailable', 'DayAfterTomorrowForecastAvailable'];
         $sourceVariable = '/^Forecast[a-f0-9]{20}Source[1-9][0-9]*(?:TodayForecast(?:Available)?|TomorrowForecast|ForecastAvailable|DayAfterTomorrowForecast(?:Available)?)$/D';
         foreach (IPS_GetChildrenIDs($this->InstanceID) as $id) {
@@ -446,7 +442,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     private function archivedOutputIds(): array
     {
         $ids = [];
-        foreach ([...self::ARCHIVED_OUTPUTS, ...array_column(self::FORECAST_DAYS, 1)] as $ident) {
+        foreach (self::FORECAST_DAYS as [, $ident]) {
             $id = @IPS_GetObjectIDByIdent($ident, $this->InstanceID);
             if ($id !== false && IPS_VariableExists($id)) {
                 $ids[] = $id;
@@ -1458,10 +1454,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             ];
         }
 
-        $this->setChanged('MarketPrice', $price ?? 0.0);
-        $this->setChanged('Compensation', $compensation ?? 0.0);
-        $this->setChanged('PriceAvailable', $compensation !== null);
-        $this->setChanged('CurrentPower', $power ?? 0.0);
         foreach (self::FORECAST_DAYS as $offset => [, $ident]) {
             $this->setChanged($ident, $mixedForecast[$offset]['value'] ?? 0.0);
         }
@@ -2686,9 +2678,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->setChanged('MaximumFeedIn', $limit);
         if ($active) {
             $this->setChanged('MaximumFeedInActive', true);
-        }
-        if (!$valid) {
-            $this->setChanged('PriceAvailable', false);
         }
 
         // Persist the published pair before any forecast, archive or visualization work.

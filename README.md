@@ -2,7 +2,7 @@
 
 Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und gibt dem Energie Manager die maximal erlaubte Einspeisung vor. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
 
-Der **Symcon Energie Manager** ist die einzige Datenquelle für die Börsenpreise und die Leistungsmesswerte von Netzanschluss, PV-Anlagen, Speicher und Wallbox. Die Geräte werden nur dort eingebunden. Bei Bedarf lässt sich der Fahrzeugladestand über eine externe Symcon-Variable ergänzen.
+Der **Symcon Energie Manager** legt fest, welche Variablen der Optimierer für Börsenpreise, Netzanschluss, PV-Anlagen, Speicher und Wallbox liest. Die Geräte werden nur dort eingebunden. Für den Fahrzeugladestand kannst du eine externe Symcon-Variable angeben. Bei einer Währungsumrechnung verwendet der Optimierer Referenzkurse der Europäischen Zentralbank.
 
 Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, morgen und übermorgen. Sie kann Prognosen von Meteoblue und Solcast kombinieren und liefert Stundenwerte für die Ladeplanung der Wallbox.
 
@@ -35,9 +35,11 @@ Das **Protokoll** erfasst die Einspeisebegrenzung mit Uhrzeit, Aktivstatus, Watt
 
 ## Variablen der Instanz
 
-Beim festen Bezugstarif bleiben zehn Variablen im Objektbaum. Dazu gehören die zwei Variablen zur Einspeisebegrenzung, die Wallbox-Ladepause, die PV-Leistung, drei Tagesprognosen sowie Börsenpreis, Vergütung und deren Verfügbarkeit. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
+Beim festen Bezugstarif bleiben sechs Variablen im Objektbaum. Das sind **Erlaubte Einspeisung**, **Einspeisebegrenzung aktiv**, **Wallbox-Ladepause** und die Solarprognosen für **heute**, **morgen** und **übermorgen**. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
 
-Das Update entfernt `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`. Externe Skripte und Anzeigen vor dem Update auf diese Idents prüfen. Währung, Vergütung, Status der Einspeisebegrenzung und Verbraucher bleiben in der Kachel sichtbar.
+**Vor dem Update** bei Bedarf die bisherigen Archivdaten sichern und externe Verknüpfungen prüfen. Das Update entfernt die Variablen für Börsenpreis (`MarketPrice`), Vergütung (`Compensation`), Preisverfügbarkeit (`PriceAvailable`) und PV-Leistung (`CurrentPower`). Die Kachel zeigt Preise, PV-Leistung und Hinweise zu fehlenden Preisdaten weiterhin an. Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Modulvariablen aufzeichnen** startet nach Bestätigung nur die fehlenden Aufzeichnungen der drei Tagesprognosen. Externe Aufzeichnungen bleiben unverändert.
+
+Bei einem Update von älteren Versionen entfallen auch `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`.
 
 ## Optionale Funktionen
 
