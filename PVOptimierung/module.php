@@ -257,15 +257,24 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $exchange = $state['exchange'] ?? [];
         $currency = $this->ReadPropertyString('Currency');
         $pauseHint = $this->wallboxPauseHint($energy);
+        $hasWallbox = ($energy['configuredWallboxes'] ?? 0) > 0;
         foreach ($this->formFields($form['elements']) as &$element) {
-            if (($element['name'] ?? '') === 'WallboxSelection') {
-                $element['visible'] = count($energy['wallboxes']) > 1 || $this->ReadPropertyInteger('WallboxSelection') !== 0;
+            if (($element['name'] ?? '') === 'PeakPushVisualizations' && !$hasWallbox) {
+                foreach ($element['columns'] as &$column) {
+                    if ($column['name'] === 'Wallbox') {
+                        $column['visible'] = false;
+                        unset($column['edit']);
+                    }
+                }
+                unset($column);
+            } elseif (($element['name'] ?? '') === 'WallboxSelection') {
+                $element['visible'] = $hasWallbox && (count($energy['wallboxes']) > 1 || $this->ReadPropertyInteger('WallboxSelection') !== 0);
                 $element['options'] = [['value' => 0, 'caption' => 'Automatisch bei einer Wallbox']];
                 foreach ($energy['wallboxes'] as $id => $wallbox) {
                     $element['options'][] = ['value' => $id, 'caption' => $wallbox['name']];
                 }
             } elseif (($element['name'] ?? '') === 'VehicleSoCSettings') {
-                $element['visible'] = ($energy['configuredWallboxes'] ?? 0) > 0 || $this->ReadPropertyInteger('ExternalVehicleSoC') > 0;
+                $element['visible'] = $hasWallbox;
             } elseif (($element['name'] ?? '') === 'WallboxPauseSetupStatus') {
                 $element['caption'] = $pauseHint;
                 $element['visible'] = $pauseHint !== '';
@@ -565,7 +574,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     private function wallboxConfigurationIssues(array $energy): array
     {
         if (!$energy['available']
-            || ($energy['configuredWallboxes'] === 0 && $this->ReadPropertyInteger('WallboxSelection') === 0)) {
+            || $energy['configuredWallboxes'] === 0) {
             return [];
         }
         $wallbox = $this->selectedWallbox($energy);
@@ -1498,6 +1507,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             'feedInLimit' => $limit,
             'pvCurtailmentUntil' => $pvCurtailmentUntil,
             'wallboxControl' => $this->ReadAttributeBoolean('WallboxControl'),
+            'hasWallbox' => ($energy['configuredWallboxes'] ?? 0) > 0,
             'wallboxStatus' => $wallboxStatus,
             'wallbox' => $wallboxView,
             'wallboxPause' => $wallboxPause,
@@ -2542,6 +2552,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         $status = match (true) {
             !$enabled => '',
+            $wallbox === null && empty($energy['configuredWallboxes']) => '',
             $wallbox === null => count($energy['wallboxes']) > 1
                 ? 'Wallbox in der Konfiguration auswählen' : 'Wallbox im Energie Manager einrichten',
             $wallbox['mode'] === EnergyManager::LOAD_ACTIVE => 'Wallbox-Modus im Energie Manager · Aktiv',

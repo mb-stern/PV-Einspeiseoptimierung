@@ -215,13 +215,13 @@
                 <div id="feedInHint" class="switch-hint" role="tooltip">Ein aktiviert die Einspeisebegrenzung bei negativer Vergütung. Aus hebt sie auf. Die Wechselrichter regelt der Energie Manager.</div>
             </div>
             <span id="feedInFeedback" class="detail" role="status"></span>
-            <div class="switch-with-hint">
+            <div class="switch-with-hint" hidden>
                 <button id="wallboxSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="wallboxLabel" aria-describedby="wallboxHint wallboxStatus" disabled>
                     <span id="wallboxLabel">Automatische Wallboxregelung</span> · <strong id="wallboxValue" aria-hidden="true">—</strong>
                 </button>
                 <div id="wallboxHint" class="switch-hint" role="tooltip">Plant bei ausreichendem Solarüberschuss eine Ladepause bis zum Minuspreisfenster. Ab Fensterbeginn regelt der Energie Manager wieder wie gewohnt.</div>
             </div>
-            <span id="wallboxFeedback" class="detail" role="status"></span>
+            <span id="wallboxFeedback" class="detail" role="status" hidden></span>
             <button type="button" id="testToggle" aria-expanded="false" aria-controls="testPanel">Einspeisetest</button>
             <details id="journalPanel" class="journal">
                 <summary id="journalSummary"><span>Protokoll</span><span id="journalUnread" class="journal-unread" aria-hidden="true" hidden></span></summary>
@@ -346,7 +346,7 @@
                 <div class="heading"><h2 id="integrationTitle">Netzanschluss</h2><span class="detail">Letzte 6 Stunden</span></div>
                 <dl class="battery-prices grid-metrics">
                     <div><dt id="gridPowerLabel">Netzleistung</dt><dd id="gridPower">—</dd></div>
-                    <div><dt>Haus ohne Wallbox</dt><dd id="housePower">—</dd></div>
+                    <div><dt id="houseLabel">Hausverbrauch</dt><dd id="housePower">—</dd></div>
                     <div id="buyTariffItem" hidden><dt id="buyTariffLabel">Bezugstarif</dt><dd id="buyTariff">—</dd></div>
                 </dl>
                 <p id="buyBreakdown" class="detail" hidden></p>
@@ -474,6 +474,9 @@
             }
             updateSwitch(control);
         }
+        get('wallboxSwitch').parentElement.hidden = !hasWallbox();
+        get('wallboxFeedback').hidden = !hasWallbox();
+        get('houseLabel').textContent = houseLabel();
         const candidatePause = state.wallboxPause;
         const pause = state.wallboxControl === true && Number.isFinite(candidatePause?.start) && candidatePause.start > state.now
             ? candidatePause : null;
@@ -652,7 +655,7 @@
         add('Speicher', s => kw(s.battery));
         add('Ladestand', s => display(s.soc, '%', 1));
         add('PV gesamt', s => display(s.pv, 'kW'));
-        add('Haus ohne Wallbox', s => display(s.house, 'kW'));
+        add(houseLabel(), s => display(s.house, 'kW'));
         add('Netz', s => kw(netGridPower(s)));
         for (const target of test.before.targets) {
             add(target.name, s => display(s.targets.find(t => t.name === target.name)?.watts, 'W', 0));
@@ -684,6 +687,14 @@
     get('testApply').addEventListener('click', () => sendTest(false));
     get('testStop').addEventListener('click', () => sendTest(true));
 
+    function hasWallbox() {
+        return state.hasWallbox ?? Boolean(state.wallbox);
+    }
+
+    function houseLabel() {
+        return hasWallbox() ? 'Haus ohne Wallbox' : 'Hausverbrauch';
+    }
+
     function renderHeaderStatus(pause) {
         const pv = get('status');
         pv.textContent = state.status || 'PV · Warte auf Preisdaten';
@@ -695,7 +706,7 @@
         const wallbox = get('wallboxStatus');
         wallbox.textContent = pause ? 'Wallbox · Ladepause bis ' + untilLabel(pause.start)
             : state.wallboxControl === false ? 'Wallbox · Automatik aus' : 'Wallbox · Kein Eingriff';
-        wallbox.hidden = !state.wallbox && !state.wallboxStatus;
+        wallbox.hidden = !hasWallbox();
         wallbox.title = state.wallboxStatus || '';
     }
 

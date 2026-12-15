@@ -87,7 +87,7 @@
                     ]
                 },
                 {"type": "CheckBox", "name": "FloorCompensationAtZero", "caption": "Negative Einspeisevergütung auf 0 begrenzen"},
-                {"type": "Label", "caption": "Nur aktivieren, wenn dein Vertrag für jedes Intervall mindestens 0 garantiert. Damit entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen."}
+                {"type": "Label", "caption": "Nur aktivieren, wenn dein Vertrag für jedes Intervall mindestens 0 garantiert. Damit entfällt die Regelung bei Minuspreisen."}
             ]
         },
         {

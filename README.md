@@ -6,7 +6,7 @@ Der **Symcon Energie Manager** legt fest, welche Variablen der Optimierer für B
 
 Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, morgen und übermorgen. Sie kann Prognosen von Meteoblue und Solcast kombinieren und liefert Stundenwerte für die Ladeplanung der Wallbox.
 
-Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt die Ladeleistung.
+Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt die Ladeleistung. Ohne eingerichtete Wallbox blendet das Modul die Wallboxfunktionen automatisch aus.
 
 ## Einrichtung
 

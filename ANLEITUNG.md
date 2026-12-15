@@ -146,6 +146,8 @@ Netzbezugsgrenze, Verbraucher und Überschussnutzung werden im Energie Manager e
 
 ## Automatische Wallboxregelung
 
+Ohne Wallbox im Energie Manager entfallen in der Kachel der Wallboxbereich, der Schalter und die Statusmeldung. Der Netzanschluss und der Einspeisetest zeigen dann **Hausverbrauch**. Die Wallboxoptionen im Formular und bei den Push-Benachrichtigungen erscheinen nach dem Einrichten einer Wallbox beim nächsten Öffnen der Konfiguration. Die Variable **Wallbox-Ladepause** bleibt erhalten.
+
 **Automatische Wallboxregelung** plant die Ladepause vor einem Minuspreisfenster. Eine einzelne Wallbox wird automatisch erkannt. Bei mehreren Wallboxen lässt sich das gewünschte Gerät unter **Datenquelle** wählen.
 
 Die Kachel zeigt Ladeleistung, SoC und deren Verlauf aus dem Symcon-Archiv. Bei erkanntem Steckerstatus wird der Fahrzeug-SoC ausgeblendet, wenn der Stecker frei ist. Nach dem Anstecken steht **Warte auf aktuellen Ladestand**, bis die SoC-Variable in Symcon nach dem Steckerwechsel auf einen gültigen Prozentwert wechselt. Wiederholungen des alten Werts lösen den Hinweis nicht auf. Bis dahin läuft das Laden nach den Regeln des Energie Managers. Die PV-Einspeiseoptimierung verwendet den alten Wert weder für die Ladepause noch zur Beurteilung, ob die Wallbox Überschuss aufnehmen kann. Die **Ladevorschau** zeigt beim normalen Laden **Lädt über Energie Manager** und beim Erreichen des Planziels **Ladeziel erreicht**. Bei einer geplanten Ladepause stehen dort die Uhrzeit der Freigabe und der erwartete PV-Überschuss. Weitere negative Einspeisefenster und die erwartete PV-Erzeugung lassen sich bei Bedarf aufklappen. Die Vorschau steuert weder eine Abfahrtszeit noch das Ladelimit im Auto.
