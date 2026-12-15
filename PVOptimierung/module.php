@@ -51,7 +51,6 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterPropertyString('SolarForecasts', '[]');
         $this->RegisterPropertyBoolean('ForecastAutoCalibration', true);
 
-        $this->RegisterPropertyInteger('FeedInLimitWatts', 0);
         $this->RegisterPropertyInteger('EnergyManagerInstance', 0);
         $this->RegisterPropertyInteger('WallboxSelection', 0);
         $this->RegisterPropertyInteger('ExternalVehicleSoC', 0);
@@ -2531,7 +2530,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             !$enabled => '',
             $wallbox === null => count($energy['wallboxes']) > 1
                 ? 'Wallbox in der Konfiguration auswählen' : 'Wallbox im Energie Manager einrichten',
-            $wallbox['mode'] !== EnergyManager::LOAD_AUTOMATIC => 'Energie Manager regelt · Wallbox ausserhalb von Automatisch',
+            $wallbox['mode'] === EnergyManager::LOAD_ACTIVE => 'Wallbox-Modus im Energie Manager · Aktiv',
+            $wallbox['mode'] === EnergyManager::LOAD_INACTIVE => 'Wallbox-Modus im Energie Manager · Inaktiv',
+            $wallbox['mode'] !== EnergyManager::LOAD_AUTOMATIC => 'Wallbox-Modus im Energie Manager unbekannt',
             !is_bool($wallbox['plugged']) => 'Steckerbedingung im Energie Manager prüfen',
             $conditions === null => 'Ladepause im Energie Manager verknüpfen',
             $plan !== null => 'Ladepause vor negativer Einspeisevergütung',
@@ -2676,7 +2677,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $enabled = $this->ReadAttributeBoolean('FeedInControl');
         $valid = $price !== null && is_finite($price);
         $active = $enabled && $valid && ($price < 0 || $testLimit !== null);
-        $limit = $testLimit ?? max(0, $this->ReadPropertyInteger('FeedInLimitWatts'));
+        $limit = $testLimit ?? 0;
         $changed = $this->GetValue('MaximumFeedInActive') !== $active || $this->GetValue('MaximumFeedIn') !== $limit;
         // Withdraw first, or publish watts before activating the limit.
         if (!$active) {

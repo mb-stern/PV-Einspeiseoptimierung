@@ -95,8 +95,7 @@
             "name": "FeedInSettings",
             "caption": "Einspeisebegrenzung",
             "items": [
-                {"type": "NumberSpinner", "name": "FeedInLimitWatts", "caption": "Erlaubte Einspeisung bei negativer Vergütung", "minimum": 0, "suffix": " W"},
-                {"type": "Label", "caption": "Bei eingeschalteter PV-Automatik in der Kachel wird die Vorgabe bei negativer Vergütung aktiv. Der Energie Manager regelt die Wechselrichter. Bestehende Netzbetreibervorgaben nicht ersetzen."},
+                {"type": "Label", "caption": "Bei negativer Einspeisevergütung gibt die eingeschaltete PV-Automatik dem Energie Manager 0 W Netzeinspeisung vor. Der Energie Manager regelt die Wechselrichter. Bestehende Netzbetreibervorgaben nicht ersetzen."},
                 {"type": "Label", "name": "FeedInSetup", "caption": ""},
                 {"type": "Label", "name": "LegacyLimits", "caption": "", "visible": false}
             ]

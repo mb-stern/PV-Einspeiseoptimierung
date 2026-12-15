@@ -16,7 +16,6 @@ Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevor
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
 3. **Einspeisevergütung eintragen.** Währung, Anteil, Zuschläge und Abzüge gemäss Vertrag einstellen. **Negative Einspeisevergütung auf 0 begrenzen** nur aktivieren, wenn der Vertrag pro Intervall eine Untergrenze von 0 garantiert. Dann entfallen preisbedingte PV-Abregelungen und Wallbox-Ladepausen.
 4. **Energieproduktion einrichten.** PV-Anlagen nur im Energie Manager erfassen. Pro Anlage sind die Leistungsvariable in Watt, eine geeignete Stellvariable für die Produktionsgrenze in Watt und die maximale Produktion erforderlich.
-5. **Einspeisung bei Minuspreisen begrenzen.** Im Optimierer unter **Einspeisebegrenzung** den Wert **Erlaubte Einspeisung bei negativer Vergütung** auf **0 W** belassen, wenn kein Strom ins öffentliche Netz fliessen soll. Haus und Speicher können weiterhin Solarstrom nutzen. Ist **Automatische PV-Abregelung** in der Kachel eingeschaltet, aktiviert der Optimierer die Grenze nur, wenn die Einspeisevergütung nach allen Zu- und Abschlägen negativ ist.
 
 Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manuell zuordnen.
 
@@ -28,7 +27,7 @@ Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manue
 
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
 
-**Automatische PV-Abregelung** schaltet die preisabhängige Einspeisebegrenzung in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+Die **Automatische PV-Abregelung** gibt dem Energie Manager bei negativer Einspeisevergütung **0 W Netzeinspeisung** vor. Haus und Speicher können weiterhin Solarstrom nutzen. Die Automatik ist beim ersten Start eingeschaltet. Du kannst sie in der Kachel unabhängig von der Wallboxregelung ausschalten. Die Auswahl bleibt nach einem Neustart erhalten.
 
 Der **Einspeisetest** oben in der Kachel begrenzt die erlaubte Netzeinspeisung für drei Minuten über den Energie Manager. Der Schieber reicht von 0 bis 10’000 W in 500-W-Schritten. Erst **Test starten** aktiviert die reale Vorgabe. Die Kachel vergleicht unter anderem Speicherleistung, Netzfluss und Wechselrichter-Sollwerte vor, während und nach dem Test. [Testablauf](ANLEITUNG.md#einspeisung-testen)
 

@@ -126,9 +126,9 @@ Im Energie Manager unter **Konfiguration für §14a und §9** die Ausgaben manue
 
 **Netzbetreibervorgaben haben Vorrang.** Bereits dafür belegte Eingänge nicht überschreiben. Das Modul führt verschiedene Vorgaben nicht zusammen.
 
-Die erlaubte Einspeisung im Optimierer ist ein gemeinsamer Grenzwert für den Netzanschluss (Standard **0 W**). Er bleibt auch bei inaktiver Begrenzung gespeichert. Nur bei negativer effektiver Vergütung ist die Aktivierung **Ja**. Bei null, positiver Vergütung, fehlendem aktuellem Preisintervall oder ungültigem Wechselkurs ist sie **Nein**. Bei Datenfehlern zeigt die Kachel einen Hinweis. Die Ausgaben ändern sich nur bei Wertwechsel.
+Die PV-Automatik gibt bei negativer effektiver Einspeisevergütung **0 W** für den gesamten Netzanschluss vor. Frühere individuelle Grenzwerte entfallen beim Update. Nur während eines manuellen Einspeisetests gilt der am Schieber gewählte Wert. Bei null oder positiver Vergütung bleibt die automatische Begrenzung inaktiv. Bei fehlenden oder ungültigen Preisdaten wird die Vorgabe deaktiviert und die Kachel zeigt einen Hinweis. Die Ausgaben ändern sich nur bei Wertwechsel.
 
-**Automatische PV-Abregelung** schaltet die preisabhängige Einspeisebegrenzung in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Wattwert bleibt gespeichert. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
+**Automatische PV-Abregelung** schaltet die preisabhängige Einspeisebegrenzung in der Kachel ein und aus. Beim ersten Start ist die Automatik eingeschaltet. Die Auswahl bleibt nach einem Neustart erhalten. **Aus** setzt die Aktivierung auf Nein. Der Energie Manager berücksichtigt den Wattwert nur bei aktiver Begrenzung. **Ein** prüft sofort die aktuelle Vergütung. Die Wallboxregelung ist unabhängig davon.
 
 Das **Protokoll** erfasst die Einspeisebegrenzung mit Uhrzeit, Aktivstatus, Wattwert, Grund und verfügbarer Vergütung. Auch ein Wechsel der Automatik oder des inaktiven Wattwerts erscheint dort. Unveränderte Prüfungen erzeugen keine weiteren Einträge. Die Einträge dokumentieren die Ausgaben des Optimierers. Ob der Energie Manager sie umsetzt, zeigt der Netzanschluss.
 
