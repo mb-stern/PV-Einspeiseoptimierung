@@ -3,7 +3,7 @@
         {
             "type": "ExpansionPanel",
             "name": "EnergyManagerSettings",
-            "caption": "Datenquelle Energie Manager",
+            "caption": "Datenquelle",
             "items": [
                 {"type": "SelectInstance", "name": "EnergyManagerInstance", "caption": "Energie Manager als gemeinsame Datenquelle", "validModules": ["{2E863560-5434-7166-C3F6-111D5D471A43}"]},
                 {"type": "Button", "caption": "Energie Manager finden", "onClick": "echo PVOPT_FindEnergyManager($id);", "link": false},
@@ -544,6 +544,7 @@
                 {"type": "Button", "caption": "Konfiguration prüfen", "onClick": "echo PVOPT_CheckConfiguration($id);", "link": false},
                 {"type": "Button", "name": "EnableArchiveButton", "caption": "Eigene Modulvariablen aufzeichnen", "visible": false, "confirm": "Die aufgeführten Variablen der PV-Einspeiseoptimierung im Symcon-Archiv aufzeichnen? Externe Quellen bleiben unverändert.", "onClick": "echo PVOPT_EnableMissingLogging($id);", "link": false}
             ]
-        }
+        },
+        {"type": "Button", "caption": "Entwicklung über PayPal unterstützen", "onClick": "echo 'https://paypal.me/mbstern';", "link": true}
     ]
 }

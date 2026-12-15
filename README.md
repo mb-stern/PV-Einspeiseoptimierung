@@ -53,7 +53,7 @@ Bei einem Update von älteren Versionen entfallen auch `CurrencyCode`, `FeedInRe
 
 Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Kachel, Protokoll und Push melden Änderungen der Vorgabe. Die tatsächliche Umsetzung am Netzanschluss kontrollieren.
 
-Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Datenquelle Energie Manager → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
+Erhält der Energie Manager von der Wallbox keinen oder nur verzögert einen Ladestand, lässt sich unter **Datenquelle → Optional · Externer Fahrzeug-SoC** eine eigene Prozentvariable auswählen.
 
 Der Netzverlauf zeigt die letzten sechs Stunden. **Haus ohne Wallbox** zeigt unter **Netzanschluss** den aktuellen Hausverbrauch in kW. Das Modul addiert PV-Leistung, Netzbezug und Speicherentladung und zieht Einspeisung, Speicherladung und die Ladeleistung aller Wallboxen ab. Fehlen Messwerte, erscheint ein Strich. Dafür ist keine zusätzliche Aufzeichnung erforderlich.
 

@@ -482,7 +482,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $issues[] = match (count($instances)) {
                 0 => 'Kein Energie Manager gefunden. Lege die Instanz in Symcon an und wähle sie hier aus.',
                 1 => 'Energie Manager gefunden: ' . IPS_GetLocation(reset($instances)) . '. Mit Energie Manager finden auswählen und übernehmen.',
-                default => 'Mehrere Energie Manager gefunden. Unter «Datenquelle Energie Manager» die passende Instanz auswählen und übernehmen.',
+                default => 'Mehrere Energie Manager gefunden. Unter «Datenquelle» die passende Instanz auswählen und übernehmen.',
             };
         } else {
             try {
@@ -570,7 +570,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         $wallbox = $this->selectedWallbox($energy);
         if ($wallbox === null) {
-            return ['Wallboxregelung · Die Wallbox im Energie Manager prüfen und unter «Datenquelle Energie Manager» auswählen.'];
+            return ['Wallboxregelung · Die Wallbox im Energie Manager prüfen und unter «Datenquelle» auswählen.'];
         }
 
         $pauseHint = $this->wallboxPauseHint($energy);
@@ -1013,7 +1013,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     private function marketPrices(array $energy): array
     {
         if (!$energy['available']) {
-            throw new RuntimeException('Unter «Datenquelle Energie Manager» eine Instanz auswählen.');
+            throw new RuntimeException('Unter «Datenquelle» eine Instanz auswählen.');
         }
         $market = $energy['market'];
         if ($market <= 0 || !IPS_VariableExists($market)) {
