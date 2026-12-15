@@ -94,6 +94,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
     public function ApplyChanges(): void
     {
         parent::ApplyChanges();
+        $this->syncConfiguredReferences();
         $this->SetBuffer('FeedInTest', '');
         $this->SetTimerInterval('FeedInTestGuard', 0);
         $this->writeWallboxPause(null, time());
@@ -114,6 +115,20 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $this->Update();
         } else {
             $this->publishFeedIn(null);
+        }
+    }
+
+    private function syncConfiguredReferences(): void
+    {
+        $ids = [$this->ReadPropertyInteger('EnergyManagerInstance'), $this->ReadPropertyInteger('ExternalVehicleSoC'),
+            $this->ReadPropertyInteger('WallboxSelection'), ...$this->pushTargets()];
+        $wanted = array_unique(array_filter($ids, fn(int $id): bool => $id > 1 && $id !== $this->InstanceID && IPS_ObjectExists($id)));
+        $registered = $this->GetReferenceList();
+        foreach (array_diff($registered, $wanted) as $id) {
+            $this->UnregisterReference($id);
+        }
+        foreach (array_diff($wanted, $registered) as $id) {
+            $this->RegisterReference($id);
         }
     }
 
@@ -363,12 +378,29 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             return ['archive' => 0, 'missing' => [], 'external' => [], 'errors' => [$message], 'message' => $message];
         }
         $wallbox = $this->selectedWallbox($energy);
-        $sources = [...array_keys($this->configuredForecastMeters($energy)), ...$this->historyIds($energy, $wallbox)];
+        $assistant = 'Energie Manager → Energie-Assistent → Archivierung → ';
+        $sources = [];
+        foreach ($energy['plants'] as $row) {
+            $sources[(int) ($row['VariableID'] ?? 0)] = $assistant . 'Energieproduktion';
+        }
+        foreach (array_keys($energy['gridMeters']) as $id) {
+            $deficit = count($energy['gridMeters']) === 2 && $id === array_key_last($energy['gridMeters']);
+            $sources[$id] = $assistant . ($deficit ? 'Defizit' : 'Überschuss/Defizit');
+        }
+        foreach ($energy['batteries'] as $battery) {
+            $sources[$battery['levelVariable']] = $assistant . 'Ladestand des Speichers';
+        }
+        if ($wallbox !== null) {
+            $sources[$wallbox['powerVariable']] = $assistant . 'Aktueller Verbrauch der Wallbox';
+            $sources[$wallbox['socVariable']] = $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
+                ? 'Symcon-Archiv → externer Fahrzeug-SoC' : $assistant . 'Ladestand des Fahrzeugs';
+            $sources[$wallbox['plugVariable']] = 'Symcon-Archiv → Steckerstatus';
+        }
         $outputs = $this->archivedOutputIds();
         $missing = $external = $errors = [];
         $active = 0;
-        foreach (array_unique([...$outputs, ...$sources]) as $id) {
-            if ($id <= 0 || !IPS_VariableExists($id)) {
+        foreach (array_unique([...$outputs, ...array_keys($sources)]) as $id) {
+            if ($id <= 1 || !IPS_VariableExists($id)) {
                 continue;
             }
             try {
@@ -384,7 +416,8 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 } elseif ($own) {
                     $missing[$id] = IPS_GetName($id) . ' (#' . $id . ')';
                 } else {
-                    $external[$id] = IPS_GetName(IPS_GetParent($id)) . ' · ' . IPS_GetName($id) . ' (#' . $id . ')';
+                    $external[$id] = IPS_GetName(IPS_GetParent($id)) . ' · ' . IPS_GetName($id) . ' (#' . $id . ')'
+                        . "\n  " . $sources[$id] . ' → Aufzeichnung aktivieren.';
                 }
             } catch (Throwable) {
                 $errors[] = 'Archivstatus für #' . $id . ' konnte nicht gelesen werden.';
@@ -397,8 +430,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 . "\nZum Aktivieren «Eigene Modulvariablen aufzeichnen» wählen.";
         }
         if ($external !== []) {
-            $message .= "\n\nExterne Quellen · Fehlende Aufzeichnungen\n• " . implode("\n• ", $external)
-                . "\nBitte die Aufzeichnung für diese Variablen direkt im Symcon-Archiv aktivieren.";
+            $message .= "\n\nExterne Quellen · Fehlende Aufzeichnungen\n• " . implode("\n• ", $external);
         }
         return compact('archive', 'missing', 'external', 'errors') + ['message' => implode("\n", [$message, ...$errors])];
     }
@@ -485,36 +517,46 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $issues[] = 'Unter «Push-Benachrichtigungen» die Kachel-Visualisierung #' . $target . ' prüfen.';
             }
         }
-        $plants = $this->productionMeters($energy);
-        array_push($issues, ...$this->plantConfigurationIssues($energy, $plants), ...$this->wallboxConfigurationIssues($energy, $plants),
+        array_push($issues, ...$this->meterConfigurationIssues($energy), ...$this->wallboxConfigurationIssues($energy),
             ...$this->forecastConfigurationIssues());
         return $issues;
     }
 
-    private function plantConfigurationIssues(array $energy, array $plants): array
+    private function meterConfigurationIssues(array $energy): array
     {
-        $issues = [];
-        foreach ($plants as $plant) {
-            if (EnergyManager::number($plant['power']) === null) {
-                $issues[] = 'Für ' . $plant['name'] . ' eine gültige PV-Leistungsvariable zuordnen.';
+        $issues = $this->legacyLimitWarnings();
+        if (!$energy['available']) {
+            return $issues;
+        }
+        if ($energy['import'] === null || $energy['export'] === null || in_array(0.0, $energy['gridMeters'], true)) {
+            $issues[] = 'Energie Manager → Zähler · Smart Meter auswählen und Quelle (W) zuordnen. Bei getrennten Messwerten zusätzlich eine andere Variable für Defizit (W) wählen.';
+        }
+        $planning = $this->ReadAttributeBoolean('WallboxControl') && $this->selectedWallbox($energy) !== null;
+        foreach ($energy['batteries'] as $battery) {
+            $missing = $this->batteryMeterIssues($battery, count($energy['batteries']) > 1 || ($planning && ($battery['soc'] ?? 0) < 100));
+            if ($missing !== []) {
+                $issues[] = 'Energie Manager → Energiespeicher → ' . $battery['name'] . ' · ' . implode(', ', $missing) . ' prüfen.';
             }
         }
-        array_push($issues, ...$this->legacyLimitWarnings());
-        if ($energy['available']) {
-            $watts = (int) @IPS_GetObjectIDByIdent('MaximumFeedIn', $this->InstanceID);
-            $active = (int) @IPS_GetObjectIDByIdent('MaximumFeedInActive', $this->InstanceID);
-            if ($watts <= 1 || $active <= 1 || $energy['feedIn'] !== [2, $watts, $active]) {
-                $issues[] = "Im Energie Manager unter §9 die absolute Begrenzung (W) mit #$watts und die Aktivierung mit #$active prüfen. Netzbetreibervorgaben haben Vorrang.";
+        if (!$energy['plants']) {
+            return $issues;
+        }
+        $watts = (int) @IPS_GetObjectIDByIdent('MaximumFeedIn', $this->InstanceID);
+        $active = (int) @IPS_GetObjectIDByIdent('MaximumFeedInActive', $this->InstanceID);
+        if ($watts <= 1 || $active <= 1 || $energy['feedIn'] !== [2, $watts, $active]) {
+            $issues[] = "Energie Manager → Konfiguration für §14a und §9 · Absolute Begrenzung (W) wählen, Einspeisebegrenzung mit #$watts und Einspeisebegrenzung aktiv mit #$active verknüpfen. Netzbetreibervorgaben haben Vorrang.";
+        }
+        foreach ($energy['plants'] as $row) {
+            $where = 'Energie Manager → Energieproduktion → ' . ($row['Name'] ?? 'PV-Anlage') . ' · ';
+            if (EnergyManager::number((int) ($row['VariableID'] ?? 0)) === null) {
+                $issues[] = $where . 'Variable mit Energieproduktion (W) zuordnen.';
             }
-            if (!$energy['plants']) {
-                $issues[] = 'PV · Im Energie Manager unter Energieproduktion die Wechselrichter einrichten.';
+            $id = (int) ($row['RestrictVariableID'] ?? 0);
+            if ($id <= 1 || !IPS_VariableExists($id) || !EnergyManager::productionActionAvailable($id)) {
+                $issues[] = $where . 'Für die Abregelung eine Variable für Einschränkung (§9) mit Aktion in Watt zuordnen.';
             }
-            foreach ($energy['plants'] as $row) {
-                $id = (int) ($row['RestrictVariableID'] ?? 0);
-                if (($row['MaximumProduction'] ?? 0) <= 0 || !IPS_VariableExists($id)
-                    || !EnergyManager::productionActionAvailable($id)) {
-                    $issues[] = 'PV · ' . ($row['Name'] ?? 'Energieproduktion') . ' · Produktionsgrenze mit Aktion in Watt und maximale Produktion prüfen.';
-                }
+            if (($row['MaximumProduction'] ?? 0) <= 0) {
+                $issues[] = $where . 'Maximale Produktion (§9) in Watt eintragen.';
             }
         }
         return $issues;
@@ -529,7 +571,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         ]));
     }
 
-    private function wallboxConfigurationIssues(array $energy, array $plants): array
+    private function wallboxConfigurationIssues(array $energy): array
     {
         if (!$energy['available']
             || ($energy['configuredWallboxes'] === 0 && $this->ReadPropertyInteger('WallboxSelection') === 0)) {
@@ -542,14 +584,17 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
         $pauseHint = $this->wallboxPauseHint($energy);
         $issues = $pauseHint === '' ? [] : [$pauseHint];
+        if ($wallbox['power'] === null) {
+            $issues[] = 'Energie Manager → Wallboxen · Aktueller Verbrauch (W) zuordnen.';
+        }
+        if ($wallbox['socVariable'] <= 1 || !IPS_VariableExists($wallbox['socVariable'])
+            || !in_array(IPS_GetVariable($wallbox['socVariable'])['VariableType'], [1, 2], true)) {
+            $issues[] = $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
+                ? 'Wallbox · Externen Fahrzeug-SoC prüfen oder Auswahl löschen, um den Energie Manager zu verwenden.'
+                : 'Energie Manager → Wallboxen · Ladestand des Fahrzeugs zuordnen oder externen Fahrzeug-SoC auswählen.';
+        }
         if (!$this->ReadAttributeBoolean('WallboxControl')) {
             return $issues;
-        }
-        if ($energy['import'] === null || $energy['export'] === null) {
-            $issues[] = 'Wallboxregelung · Im Energie Manager unter Zähler Netzbezug und Netzeinspeisung in Watt zuordnen.';
-        }
-        if ($wallbox['power'] === null) {
-            $issues[] = 'Wallboxregelung · Im Energie Manager bei der Wallbox Aktueller Verbrauch (W) zuordnen.';
         }
         if ($wallbox['mode'] === null) {
             $issues[] = 'Wallboxregelung · Die Modusvariable der Wallbox im Energie Manager prüfen.';
@@ -561,28 +606,14 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         if (!is_finite($wallbox['minimumPower']) || $wallbox['minimumPower'] <= 0 || $wallbox['minimumPower'] > $wallbox['maximumPower']) {
             $issues[] = 'Wallbox-Ladepause · Im Energie Manager den minimalen Ladestrom der Wallbox prüfen.';
         }
-        if ($wallbox['socVariable'] <= 1 || !IPS_VariableExists($wallbox['socVariable'])
-            || !in_array(IPS_GetVariable($wallbox['socVariable'])['VariableType'], [1, 2], true)) {
-            $issues[] = $this->ReadPropertyInteger('ExternalVehicleSoC') > 0
-                ? 'Wallbox-Ladepause · Externen Fahrzeug-SoC prüfen oder Auswahl löschen, um den Energie Manager zu verwenden.'
-                : 'Wallbox-Ladepause · Fahrzeug-SoC im Energie Manager oder als externe Variable zuordnen.';
-        }
-        if ($this->measure($plants) === null) {
+        if (!$energy['plants']) {
             $issues[] = 'Wallbox-Ladepause · PV-Leistung im Energie Manager unter Energieproduktion zuordnen.';
         }
         $sources = $this->forecastSources(new DateTimeZone(date_default_timezone_get()));
         if (!array_filter($sources, static fn(array $source): bool => $source['hourly'] || $source['provider'] === 'solcast')) {
             $issues[] = 'Wallbox-Ladepause · Eine stündliche Solarprognose einrichten.';
         }
-        if (ArchiveHistory::instance() <= 0) {
-            $issues[] = 'Wallbox-Ladepause · Das Symcon-Archiv für das Lernen der Fahrzeug-Ladeenergie einrichten.';
-        }
-        foreach ($energy['batteries'] as $battery) {
-            $missing = $this->batteryMeterIssues($battery, ($battery['soc'] ?? 0) < 100);
-            if ($missing !== []) {
-                $issues[] = 'Wallbox-Ladepause · Im Energie Manager für ' . $battery['name'] . ' prüfen: ' . implode(', ', $missing) . '.';
-            }
-        }
+        // Der gemeinsame Archivbericht nennt die fehlenden Aufzeichnungen.
         return $issues;
     }
 

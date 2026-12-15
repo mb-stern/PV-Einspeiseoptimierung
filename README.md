@@ -39,6 +39,8 @@ Beim festen Bezugstarif bleiben sechs Variablen im Objektbaum. Das sind **Erlaub
 
 **Vor dem Update** bei Bedarf die bisherigen Archivdaten sichern und externe Verknüpfungen prüfen. Das Update entfernt die Variablen für Börsenpreis (`MarketPrice`), Vergütung (`Compensation`), Preisverfügbarkeit (`PriceAvailable`) und PV-Leistung (`CurrentPower`). Die Kachel zeigt Preise, PV-Leistung und Hinweise zu fehlenden Preisdaten weiterhin an. Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Modulvariablen aufzeichnen** startet nach Bestätigung nur die fehlenden Aufzeichnungen der drei Tagesprognosen. Externe Aufzeichnungen bleiben unverändert.
 
+**Konfiguration prüfen** zeigt fehlende Messwerte und den passenden Menüpunkt. Fehlende externe Aufzeichnungen sind mit Name und ID aufgeführt. Für die meisten genügt **Energie Manager → Energie-Assistent → Archivierung**. Steckerstatus und ein separat gewählter Fahrzeug-SoC werden direkt im Symcon-Archiv aufgezeichnet, wenn du sie dort aktivierst.
+
 Bei einem Update von älteren Versionen entfallen auch `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`.
 
 ## Optionale Funktionen
