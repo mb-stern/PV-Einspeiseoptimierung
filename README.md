@@ -2,6 +2,8 @@
 
 Die PV-Einspeiseoptimierung ergänzt den Symcon Energie Manager und hilft, Kosten bei negativer Einspeisevergütung zu vermeiden. Sie berechnet die Vergütung und gibt dem Energie Manager die maximal erlaubte Einspeisung vor. Der Energie Manager berücksichtigt den Eigenverbrauch, koordiniert die Verbraucher und regelt allein die Wechselrichter.
 
+Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, morgen und übermorgen. Sie kann Prognosen von Meteoblue und Solcast kombinieren und liefert Stundenwerte für die Ladeplanung der Wallbox.
+
 Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
 
 ## Einrichtung ab Symcon 10
