@@ -8,7 +8,9 @@ Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, m
 
 Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
 
-## Einrichtung ab Symcon 10
+## Einrichtung
+
+Voraussetzung ist **Symcon ab 8.1** mit einem aktuellen [Energie Manager](https://www.symcon.de/de/module-store/de-symcon-energyoptimizer/). Für die PV-Abregelung muss der Energie Manager unter §9 **Absolute Begrenzung (W)** und **Einspeisebegrenzung aktiv** anbieten. Die Kachel nutzt ab Symcon 9.1 zusätzlich den [HTML-Vollbildmodus](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/setvisualizationtype/).
 
 **Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Kachel die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
 
