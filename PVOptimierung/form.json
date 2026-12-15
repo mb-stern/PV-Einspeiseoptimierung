@@ -545,6 +545,7 @@
                 {"type": "Button", "name": "EnableArchiveButton", "caption": "Eigene Modulvariablen aufzeichnen", "visible": false, "confirm": "Die aufgeführten Variablen der PV-Einspeiseoptimierung im Symcon-Archiv aufzeichnen? Externe Quellen bleiben unverändert.", "onClick": "echo PVOPT_EnableMissingLogging($id);", "link": false}
             ]
         },
+        {"type": "Label", "caption": "Version 1.0 – Initiale Version"},
         {"type": "Label", "caption": "Sag danke und unterstütze den Modulentwickler:"},
         {
             "type": "RowLayout",

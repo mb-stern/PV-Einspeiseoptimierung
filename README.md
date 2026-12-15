@@ -6,13 +6,11 @@ Der **Symcon Energie Manager** legt fest, welche Variablen der Optimierer für B
 
 Die integrierte **Solarprognose** zeigt den erwarteten Solarertrag für heute, morgen und übermorgen. Sie kann Prognosen von Meteoblue und Solcast kombinieren und liefert Stundenwerte für die Ladeplanung der Wallbox.
 
-Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt weiterhin die Ladeleistung.
+Mit der optionalen Wallboxregelung lässt sich eine laufende Ladung in ein bevorstehendes Minuspreisfenster verschieben. Dafür muss der erwartete Solarüberschuss im Fenster für die restliche Ladung bis 100 % reichen. Der Energie Manager bestimmt die Ladeleistung.
 
 ## Einrichtung
 
 Voraussetzung ist **Symcon ab 8.1** mit einem aktuellen [Energie Manager](https://www.symcon.de/de/module-store/de-symcon-energyoptimizer/). Für die PV-Abregelung muss der Energie Manager unter §9 **Absolute Begrenzung (W)** und **Einspeisebegrenzung aktiv** anbieten. Die Kachel nutzt ab Symcon 9.1 zusätzlich den [HTML-Vollbildmodus](https://www.symcon.de/de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/setvisualizationtype/).
-
-**Vor dem Update** in der alten Version die PV-Automatik ausschalten, Tests beenden und die Rückstellung von Grenzwert und Freigabe am Wechselrichter prüfen. Die neue Version entfernt die lokale Anlagenliste und schreibt keine Gerätewerte mehr. Bei abweichenden Altwerten zeigen Konfiguration und Kachel die gespeicherten IDs und Ausgangswerte zur manuellen Prüfung.
 
 1. **Modul installieren.** Im IP-Symcon Modul-Store nach dem vollständigen Namen **PV-Einspeiseoptimierung** suchen, das Modul von **mb-stern** installieren und eine Instanz **PV-Einspeiseoptimierung** anlegen.
 2. **Energie Manager verbinden.** Dort unter **Energiepreise** die Variable **Marktdaten** des Symcon-Moduls **Strompreis** auswählen. In der PV-Einspeiseoptimierung auf **Energie Manager finden** klicken und die Auswahl übernehmen.
@@ -37,13 +35,11 @@ Das **Protokoll** erfasst die Einspeisebegrenzung mit Uhrzeit, Aktivstatus, Watt
 
 ## Variablen der Instanz
 
-Beim festen Bezugstarif bleiben sechs Variablen im Objektbaum. Das sind **Erlaubte Einspeisung**, **Einspeisebegrenzung aktiv**, **Wallbox-Ladepause** und die Solarprognosen für **heute**, **morgen** und **übermorgen**. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
+Beim festen Bezugstarif zeigt der Objektbaum sechs Variablen. Das sind **Erlaubte Einspeisung**, **Einspeisebegrenzung aktiv**, **Wallbox-Ladepause** und die Solarprognosen für **heute**, **morgen** und **übermorgen**. Beim dynamischen Bezugstarif kann die Ausgabe für Bezugspreise hinzukommen.
 
-**Vor dem Update** bei Bedarf die bisherigen Archivdaten sichern und externe Verknüpfungen prüfen. Das Update entfernt die Variablen für Börsenpreis (`MarketPrice`), Vergütung (`Compensation`), Preisverfügbarkeit (`PriceAvailable`) und PV-Leistung (`CurrentPower`). Die Kachel zeigt Preise, PV-Leistung und Hinweise zu fehlenden Preisdaten weiterhin an. Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Modulvariablen aufzeichnen** startet nach Bestätigung nur die fehlenden Aufzeichnungen der drei Tagesprognosen. Externe Aufzeichnungen bleiben unverändert.
+Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Modulvariablen aufzeichnen** startet nach Bestätigung nur die fehlenden Aufzeichnungen der drei Tagesprognosen. Externe Aufzeichnungen bleiben unverändert.
 
 **Konfiguration prüfen** zeigt fehlende Messwerte und den passenden Menüpunkt. Fehlende externe Aufzeichnungen sind mit Name und ID aufgeführt. Für die meisten genügt **Energie Manager → Energie-Assistent → Archivierung**. Steckerstatus und ein separat gewählter Fahrzeug-SoC werden direkt im Symcon-Archiv aufgezeichnet, wenn du sie dort aktivierst.
-
-Bei einem Update von älteren Versionen entfallen auch `CurrencyCode`, `FeedInRecommended`, `RecommendationValid`, `ControlStatus` und `IntegrationStatus`.
 
 ## Optionale Funktionen
 
@@ -59,6 +55,10 @@ Der Netzverlauf zeigt die letzten sechs Stunden. **Haus ohne Wallbox** zeigt unt
 
 Die Ladeplanung nutzt die im Energie Manager zugeordneten Messwerte und Bedingungen, die berechnete Einspeisevergütung, die stündliche PV-Prognose und bei Bedarf den externen Fahrzeug-SoC. Der Optimierer öffnet keine eigene Verbindung zur Wallbox.
 
-Die Wallbox-Kachel lernt auch aus Teil- und Überschussladungen. Für alle Wallboxen berechnet das Modul die Ladeenergie aus der archivierten Ladeleistung des Energie Managers. Ein separater Energiezähler ist dafür nicht erforderlich. Ab fünf Prozentpunkten gibt es eine erste Schätzung, ab zehn zählt die Ladung für das [Ladeprofil](ANLEITUNG.md#wie-die-wallbox-ladeprofile-lernt). Gelernte Profile bleiben über Updates und längere Ladepausen hinweg erhalten. Die Ladevorschau reserviert Platz für erwarteten PV-Überschuss im nächsten Minuspreisfenster mit 20 % Prognosereserve. Das geschätzte Ladeziel lässt sich für die aktuelle Steckverbindung ändern. Es dient ausschliesslich der Planung. Bei fehlendem Steckerstatus regelt allein der Energie Manager.
+Die Wallbox-Kachel lernt auch aus Teil- und Überschussladungen. Für alle Wallboxen berechnet das Modul die Ladeenergie aus der archivierten Ladeleistung des Energie Managers. Ein separater Energiezähler ist dafür nicht erforderlich. Ab fünf Prozentpunkten gibt es eine erste Schätzung, ab zehn zählt die Ladung für das [Ladeprofil](ANLEITUNG.md#wie-die-wallbox-ladeprofile-lernt). Gelernte Profile bleiben auch bei längeren Ladepausen erhalten. Die Ladevorschau reserviert Platz für erwarteten PV-Überschuss im nächsten Minuspreisfenster mit 20 % Prognosereserve. Das geschätzte Ladeziel lässt sich für die aktuelle Steckverbindung ändern. Es dient ausschliesslich der Planung. Bei fehlendem Steckerstatus regelt allein der Energie Manager.
 
 [Ausführliche Anleitung zu Einstellungen, Regelung und Fehlersuche](ANLEITUNG.md)
+
+## Versionsverlauf
+
+- **1.0** – Initiale Version
