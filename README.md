@@ -43,6 +43,8 @@ Das Modul aktiviert keine Archivaufzeichnung automatisch. Der Button **Eigene Mo
 
 ## Einzelkacheln
 
+Für die **Gesamtansicht** verlinkst du die Hauptinstanz **PV-Einspeiseoptimierung** direkt in der Kachel-Visualisierung. Alternativ oder zusätzlich kannst du einzelne Schalter und Anzeigen als **Einzelkacheln** platzieren.
+
 1. In der **PV-Einspeiseoptimierung** den Abschnitt **Einzelkacheln** öffnen.
 2. Die gewünschten Schalter und Anzeigen auswählen und mit **Übernehmen** speichern.
 3. Die neu angelegten Variablen unter der Hauptinstanz in der Kachel-Visualisierung platzieren.
@@ -55,7 +57,7 @@ Standardmässig ist keine Einzelkachel ausgewählt. Beim Abwählen entfernt das 
 
 - **Solarprognose** – Teilanlagen derselben Prognosegruppe werden addiert. Die Kachel zeigt den Mittelwert vollständiger Gruppen. Neue Daten von Meteoblue und Solcast fliessen sofort in die laufende Stunde und die weiteren Prognosen ein. Die Stundenansicht fasst dafür jeweils zwei Solcast-Halbstunden zusammen. Solcast kann schon ab dem ersten Morgenabruf einbezogen werden, auch wenn die Nachtwerte fehlen. Für Solcast mit zwei Anlagen und zehn Anfragen pro Tag «Abrufe gleichmässig über den Sonnentag verteilen» wählen. Das ergibt bis zu fünf gemeinsame Abrufe.
 - **Wallbox-Ladepause** – Im Energie Manager unter **Wallboxen** die gewünschte Wallbox bearbeiten. In der obersten **UND**-Gruppe **Wallbox-Ladepause = Aus** aus der PV-Einspeiseoptimierung ergänzen. In derselben UND-Gruppe **Steckerstatus = Ein** hinterlegen und **Übernehmen** klicken. **Konfiguration prüfen** meldet fehlende oder falsch verknüpfte Bedingungen auch bei ausgeschalteter Wallboxregelung. Die Einrichtung erfolgt ausschliesslich manuell im Energie Manager. Der Optimierer liest die Steckerbedingung anhand von Name oder Ident (z. B. **Steckerstatus** oder `PlugState`). Es ist keine zweite Zuordnung nötig. Die Wallbox auf **Automatisch** stellen und eine stündliche Solarprognose einrichten.
-- **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Prognosekorrektur**, **Einspeisebegrenzung**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle vier angehakt. Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
+- **Push-Benachrichtigungen** – Im gleichnamigen Hauptmenü die Kachel-Visualisierungen hinzufügen. **Solar-Tagesbilanz**, **Prognosekorrektur**, **Einspeisebegrenzung**, **Wallboxregelung** und **Störungen** lassen sich pro Visualisierung einzeln wählen. Bei neuen Einträgen sind alle verfügbaren Themen angehakt. Für bestehende Visualisierungen die **Solar-Tagesbilanz** bei Bedarf aktivieren. Sie vergleicht 30 Minuten nach Sonnenuntergang die letzte Tagesprognose mit dem gemessenen Ertrag und nennt die Prognose für morgen. Im Protokoll lassen sich Meteoblue und Solcast bei getrennten Prognosegruppen einzeln vergleichen. Die übrigen Meldungen erfolgen nur bei Änderungen. [Details zu Push](ANLEITUNG.md#push-benachrichtigungen)
 
 Mit **Übernehmen** speichern und **Konfiguration prüfen** ausführen. Kachel, Protokoll und Push melden Änderungen der Vorgabe. Die tatsächliche Umsetzung am Netzanschluss kontrollieren.
 

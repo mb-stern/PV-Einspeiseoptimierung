@@ -17,7 +17,7 @@
 
 ## Push-Benachrichtigungen
 
-Im Hauptmenü **Push-Benachrichtigungen** die gewünschten Kachel-Visualisierungen hinzufügen. Für jede neue Zeile sind alle vier Meldungsarten angehakt. Die Empfängergeräte bestimmst du in der jeweiligen Visualisierung unter **Benachrichtigungen**. Ohne Ziel erfolgt kein Versand.
+Im Hauptmenü **Push-Benachrichtigungen** die gewünschten Kachel-Visualisierungen hinzufügen. Für jede neue Zeile sind alle verfügbaren Meldungsarten angehakt. Die Empfängergeräte bestimmst du in der jeweiligen Visualisierung unter **Benachrichtigungen**. Ohne Ziel erfolgt kein Versand.
 
 | Auswahl | Wann eine Nachricht kommt |
 | --- | --- |
@@ -25,8 +25,13 @@ Im Hauptmenü **Push-Benachrichtigungen** die gewünschten Kachel-Visualisierung
 | Einspeisebegrenzung | Bei Aktivierung, Änderung der aktiven Wattgrenze oder Aufhebung. |
 | Wallboxregelung | Wenn das Modul die Ladepause setzt oder aufhebt. Die Startmeldung nennt das geplante Ende. Nach Freigabe entscheidet der Energie Manager über die Ladung. |
 | Störungen | Wenn aktuelle Preis- oder konfigurierte Prognosedaten 15 Minuten fehlen und sobald sie wieder verfügbar sind. |
+| Solar-Tagesbilanz | Einmal täglich 30 Minuten nach Sonnenuntergang am Symcon-Standort. Bei bestehenden Visualisierungen separat aktivieren. |
 
 Wiederholte Prüfungen bei gleichem Zustand lösen keine weiteren Nachrichten aus.
+
+**Solar-Tagesbilanz** verwendet beim ersten Regeldurchlauf ab diesem Zeitpunkt die letzte verfügbare Tagesprognose aus der Kachel. Ein zusätzlicher Anbieterabruf entfällt. Der Push enthält Tagesprognose, gemessenen Solarertrag, Abweichung und Prognose für morgen. Eine positive Abweichung bedeutet Mehrertrag. Bei einer Prognose von 0 kWh entfällt die Prozentangabe. Bei fehlenden Messdaten erscheint ein Hinweis statt einer berechneten Abweichung.
+
+Der Eintrag unter **Protokoll → Solarprognose** entsteht auch ohne Push-Empfänger. Für den direkten Vergleich Meteoblue und Solcast jeweils als eigene Prognosegruppe für die gesamte Anlage einrichten. Die Details zeigen je Gruppe die letzte Prognose und die Abweichung zum Ertrag. Teilanlagen innerhalb einer Gruppe werden zusammengezählt. Ohne konfigurierte Prognose oder ermittelbaren Sonnenuntergang entfällt die Bilanz.
 
 ## Untergrenze für die Einspeisevergütung
 

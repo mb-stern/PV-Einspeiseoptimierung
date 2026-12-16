@@ -85,6 +85,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $this->RegisterAttributeString('ChargeTarget', '{}');
         $this->RegisterAttributeString('VehicleChargeHistory', '{}');
         $this->RegisterAttributeString('ControlJournal', '{}');
+        $this->RegisterAttributeString('SolarBalanceDate', '');
         $this->RegisterAttributeString('Tile', '{}');
         $this->RegisterAttributeBoolean('FeedInControl', true);
         $this->RegisterAttributeBoolean('WallboxControl', false);
@@ -1569,7 +1570,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $state['groupJournals'][$number] = array_filter($entries, static fn(string $date): bool => $date >= $oldestForecast, ARRAY_FILTER_USE_KEY);
         }
         $plantReadings = [];
+        $balance = $this->solarBalance($today, $now, $pvDaylight, $forecast, $summaries, $groups, $measured['total'], $journal);
         $this->updateControlJournal($journal, $storedJournal);
+        if ($balance !== null) {
+            // The update lock serializes timer and input events. Mark before dispatch, even on push failure.
+            $this->WriteAttributeString('SolarBalanceDate', $today->format('Y-m-d'));
+            $this->pushChange('SolarBalance', $balance['title'], $balance['message']);
+        }
         $currentNegativeWindow = $negativeWindows[0] ?? null;
         $pvCurtailmentUntil = $pvApplied
             && $currentNegativeWindow !== null && $currentNegativeWindow['start'] <= $now
@@ -2305,6 +2312,61 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $state['notificationState'] = compact('pv', 'limit', 'paused', 'faults', 'since', 'testing');
     }
 
+    private function solarBalance(
+        DateTimeImmutable $today, int $now, ?array $daylight, array $forecast, array $summaries,
+        array $groups, ?float $actual, ControlJournal $journal
+    ): ?array {
+        $date = $today->format('Y-m-d');
+        if (!$forecast['hasSources'] || $daylight === null || $now < $daylight['end'] + 1800
+            || $this->ReadAttributeString('SolarBalanceDate') === $date) {
+            return null;
+        }
+
+        // Use the same corrected group totals and combined forecast as the dashboard.
+        $expected = $forecast['mixed'][0]['value'];
+        $tomorrow = $forecast['mixed'][1]['value'];
+        $energy = static fn(?float $value): string => $value === null
+            ? 'nicht verfügbar' : number_format($value, 1, ',', '') . ' kWh';
+        $difference = static function (float $value) use ($actual, $energy): string {
+            $delta = $actual - $value;
+            $result = (round($delta, 1) > 0 ? '+' : '') . $energy($delta);
+            if ($value > 0) {
+                $percent = round(100 * $delta / $value, 1);
+                $result .= ' (' . ($percent > 0 ? '+' : '') . number_format($percent, 1, ',', '') . ' %)';
+            }
+            return $result;
+        };
+        $lines = [
+            'Tagesprognose ' . $energy($expected),
+            $actual === null ? 'Ertrag unbekannt · Messwerte unvollständig' : 'Produziert ' . $energy($actual),
+        ];
+        if ($expected !== null && $actual !== null) {
+            $lines[] = 'Abweichung ' . $difference($expected);
+        }
+        $lines[] = 'Prognose morgen ' . $energy($tomorrow);
+        $message = implode("\n", $lines);
+        $sources = array_values($groups);
+        foreach ($summaries as $index => $summary) {
+            $providers = array_unique(array_column($sources[$index], 'provider'));
+            $name = $summary['name'];
+            foreach ($providers as $provider) {
+                $label = ForecastSources::PROVIDERS[$provider] ?? $provider;
+                if (stripos($name, $label) === false) {
+                    $name .= ' · ' . $label;
+                }
+            }
+            $value = $summary['today'];
+            $lines[] = $name . ' · ' . $energy($value)
+                . ($value !== null && $actual !== null ? ' · Abweichung ' . $difference($value) : '');
+        }
+        $journal->note('solar-balance', [
+            'kind' => 'forecast', 'device' => 'Solar-Tagesbilanz',
+            'action' => $actual === null ? 'Messwerte unvollständig' : $energy($actual) . ' produziert',
+            'reason' => implode("\n", $lines),
+        ]);
+        return ['title' => 'Solar-Tagesbilanz · ' . $today->format('d.m.Y'), 'message' => $message];
+    }
+
     private function pushChange(string $topic, string $title, string $message): void
     {
         foreach ($this->pushTargets($topic) as $target) {
@@ -2326,6 +2388,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $targets = [];
         foreach (is_array($rows) ? $rows : [] as $row) {
             if ($topic === null ? !empty($row['Enabled']) || !empty($row['PV']) || !empty($row['Wallbox']) || !empty($row['Faults'])
+                || !empty($row['SolarBalance'])
                 : !empty($row[$topic])) {
                 $targets[(int) ($row['Instance'] ?? 0)] = true;
             }

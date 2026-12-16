@@ -548,6 +548,7 @@
                         {"name": "Enabled", "caption": "Prognosekorrektur", "width": "170px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
                         {"name": "PV", "caption": "Einspeisebegrenzung", "width": "190px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
                         {"name": "Wallbox", "caption": "Wallboxregelung", "width": "155px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
+                        {"name": "SolarBalance", "caption": "Solar-Tagesbilanz", "width": "165px", "add": true, "save": true, "edit": {"type": "CheckBox"}},
                         {"name": "Faults", "caption": "Störungen", "width": "105px", "add": true, "save": true, "edit": {"type": "CheckBox"}}
                     ],
                     "values": []
