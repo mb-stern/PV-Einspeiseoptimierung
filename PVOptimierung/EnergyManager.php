@@ -256,7 +256,11 @@ final class EnergyManager
 
         $base = 0.0;
         $factor = 1.0;
-        $settings = self::settings(IPS_GetParent($variable), self::POWER_PRICE);
+        $parent = @IPS_GetParent($variable);
+        if (!is_int($parent)) {
+            throw new \RuntimeException('Die Quelle der Marktpreise ist momentan nicht verfügbar.');
+        }
+        $settings = self::settings($parent, self::POWER_PRICE);
         if ($settings !== null) {
             if (($settings['Provider'] ?? '') !== 'EPEXSpot' || ($settings['EPEXSpotMarket'] ?? '') !== 'CH') {
                 throw new \RuntimeException('Für die Einspeisevergütung Schweizer EPEX-Marktdaten auswählen.');
@@ -300,11 +304,21 @@ final class EnergyManager
 
     private static function settings(int $instance, string $module): ?array
     {
-        if ($instance <= 0 || !IPS_InstanceExists($instance)
-            || IPS_GetInstance($instance)['ModuleInfo']['ModuleID'] !== $module) {
+        if ($instance <= 0 || !@IPS_InstanceExists($instance)) {
             return null;
         }
-        $settings = json_decode(IPS_GetConfiguration($instance), true);
+        $info = @IPS_GetInstance($instance);
+        $moduleID = $info['ModuleInfo']['ModuleID'] ?? null;
+        if ($moduleID !== null && $moduleID !== $module) {
+            return null;
+        }
+        // The instance interface can disappear between the existence check and the read.
+        $raw = $moduleID === null ? false : @IPS_GetConfiguration($instance);
+        $settings = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($settings) && $module === self::POWER_PRICE) {
+            // A missing price configuration must not silently disable surcharge removal.
+            throw new \RuntimeException('Die Konfiguration der Strompreis-Instanz ist momentan nicht lesbar.');
+        }
         return is_array($settings) ? $settings : null;
     }
 

@@ -1089,6 +1089,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             try {
                 $market = ['rows' => $this->marketPrices($energy)];
             } catch (RuntimeException $error) {
+                if (!is_string(@$this->ReadAttributeString('State'))) {
+                    return null;
+                }
                 $market = ['error' => $error->getMessage()];
             }
             $this->updateExchangeRates($state, time(), $manual);
