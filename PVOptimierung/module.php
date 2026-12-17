@@ -1365,7 +1365,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                     unset($cache['hours'], $cache['hoursUpdated']);
                 }
             } else {
-                $url = 'https://api.solcast.com.au/rooftop_sites/' . rawurlencode($source['site']) . '/forecasts?format=json';
+                $url = 'https://api.solcast.com.au/rooftop_sites/' . rawurlencode($source['site']) . '/forecasts?format=json&hours=72';
                 $rows = Providers::solcast(Providers::get($url, ['Authorization: Bearer ' . $source['token']]));
                 $cache['rows'] = $this->mergeSolcastRows($cache, $rows, $zone, $now);
             }
