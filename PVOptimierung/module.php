@@ -1063,9 +1063,11 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         if (!IPS_SemaphoreEnter($lock, $feedInControl === null && $testCommand === null && $goal === null ? 0 : 5000)) {
             return false;
         }
+        $automationChanged = false;
         try {
             if ($feedInControl !== null && $feedInControl !== $this->ReadAttributeBoolean('FeedInControl')) {
                 $this->WriteAttributeBoolean('FeedInControl', $feedInControl);
+                $automationChanged = true;
                 if ($this->ReadPropertyBoolean('ShowFeedInControl')) {
                     $this->setChanged('SetFeedInControl', $feedInControl);
                 }
@@ -1095,7 +1097,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
                 $market = ['error' => $error->getMessage()];
             }
             $this->updateExchangeRates($state, time(), $manual);
-            if (!$this->publish($state, $today, $energy, $market, $manual, $testCommand)) {
+            if (!$this->publish($state, $today, $energy, $market, $manual, $testCommand, $automationChanged)) {
                 return null;
             }
             $updated = json_encode($state, JSON_THROW_ON_ERROR);
@@ -1109,7 +1111,7 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             }
             $this->SetBuffer('FeedInTest', '');
             $this->SetTimerInterval('FeedInTestGuard', 0);
-            if ($this->publishFeedIn(null) !== null) {
+            if ($this->publishFeedIn(null, [], null, $automationChanged) !== null) {
                 $this->writeWallboxPause(null, time());
             }
             throw $error;
@@ -1423,7 +1425,10 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $cache['hoursUpdated'] = $now;
     }
 
-    private function publish(array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false, ?array $testCommand = null): bool
+    private function publish(
+        array &$state, DateTimeImmutable $today, array $energy, array $market, bool $manual = false,
+        ?array $testCommand = null, bool &$automationChanged = false
+    ): bool
     {
         $now = time();
         $currency = $this->ReadPropertyString('Currency');
@@ -1466,7 +1471,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         }
         $test = $this->feedInTest($compensation, $energy, $testCommand);
         $testing = isset($test['until']);
-        $status = $this->publishFeedIn($compensation, $energy, $testing ? $test['limit'] : null);
+        $status = $this->publishFeedIn($compensation, $energy, $testing ? $test['limit'] : null, $automationChanged);
+        // A later error may withdraw the limit, but must not log the same switch twice.
+        $automationChanged = false;
         if ($status === null) {
             return false;
         }
@@ -2856,7 +2863,9 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         return $test + ['blocked' => $blocked];
     }
 
-    private function publishFeedIn(?float $price, array $energy = [], ?int $testLimit = null): ?string
+    private function publishFeedIn(
+        ?float $price, array $energy = [], ?int $testLimit = null, bool $automationChanged = false
+    ): ?string
     {
         $storedJournal = @$this->ReadAttributeString('ControlJournal');
         if (!is_string($storedJournal)) {
@@ -2876,19 +2885,20 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $this->setChanged('MaximumFeedInActive', true);
         }
 
-        // Persist the published pair before any forecast, archive or visualization work.
-        $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], time());
-        $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
-        if ($testLimit !== null) {
-            $reason = 'Manueller Einspeisetest';
-        }
-        if ($journal->note('feed-in', [
-            'kind' => 'pv', 'device' => 'Energie Manager',
-            'action' => ($active ? 'Vorgabe aktiv' : 'Vorgabe inaktiv') . " · $limit W",
-            'reason' => ($enabled ? 'Automatik ein' : 'Automatik aus') . ' · ' . $reason,
-            'currency' => $this->ReadPropertyString('Currency'), 'price' => $valid ? $price : null,
-            'import' => $energy['import'] ?? null, 'export' => $energy['export'] ?? null
-        ], !$changed)) {
+        // A change in price availability alone is not a control action.
+        if ($changed || $automationChanged) {
+            $journal = new ControlJournal(json_decode($storedJournal, true) ?? [], time());
+            $reason = !$valid ? 'Keine gültige Vergütung' : ($price < 0 ? 'Negative Einspeisevergütung' : 'Vergütung mindestens null');
+            if ($testLimit !== null) {
+                $reason = 'Manueller Einspeisetest';
+            }
+            $journal->note('feed-in', [
+                'kind' => 'pv', 'device' => 'Energie Manager',
+                'action' => ($active ? 'Vorgabe aktiv' : 'Vorgabe inaktiv') . " · $limit W",
+                'reason' => ($enabled ? 'Automatik ein' : 'Automatik aus') . ' · ' . $reason,
+                'currency' => $this->ReadPropertyString('Currency'), 'price' => $valid ? $price : null,
+                'import' => $energy['import'] ?? null, 'export' => $energy['export'] ?? null
+            ]);
             $this->WriteAttributeString('ControlJournal', json_encode($journal->data(), JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
         }
 
