@@ -483,7 +483,16 @@
     const displayPrice = (value, digits = 4) => display(Number.isFinite(value) ? value * priceScale() : null,
         priceUnit(), state.currency === 'CHF' ? digits - 2 : digits);
     const netGridPower = data => Number.isFinite(data.import) && Number.isFinite(data.export) ? data.export - data.import : null;
-    const palette = name => getComputedStyle(document.body).getPropertyValue('--' + name).trim();
+    // A mobile WebView can expose the tile before the theme has been applied.
+    // Canvas gradients require valid colours even during that first frame.
+    const fallbackColors = {
+        line: 'rgba(128,128,128,.35)', muted: '#888888', solar: '#137452',
+        'plant-green': '#087453', forecast: '#ad5b08', negative: '#ad403c', price: '#4654ac'
+    };
+    function palette(name) {
+        const color = getComputedStyle(document.body).getPropertyValue('--' + name).trim();
+        return color && CSS.supports('color', color) ? color : fallbackColors[name];
+    }
     const clock = (time, options) => new Intl.DateTimeFormat('de-CH', {timeZone: state.zone || 'UTC', ...options}).format(time * 1000);
     const hour = time => clock(time, {hour: '2-digit', minute: '2-digit'});
     const date = time => clock(time, {day: '2-digit', month: '2-digit'});
@@ -949,13 +958,20 @@
         }));
     }
 
+    const waitingForLayout = new Set();
     function view(id, available) {
         const canvas = get(id + 'Canvas');
-        canvas.hidden = !available;
-        get(id + 'Empty').hidden = available;
-        if (!available || canvas.clientWidth === 0) return null;
+        if (canvas.hidden === available) canvas.hidden = !available;
+        const empty = get(id + 'Empty');
+        if (empty.hidden !== available) empty.hidden = available;
+        waitingForLayout.delete(canvas);
+        if (!available) return null;
         const width = canvas.clientWidth;
         const height = canvas.clientHeight;
+        if (width <= 64 || height <= 43) {
+            waitingForLayout.add(canvas);
+            return null;
+        }
         const ratio = window.devicePixelRatio || 1;
         const pixelsX = Math.round(width * ratio);
         const pixelsY = Math.round(height * ratio);
@@ -1049,7 +1065,11 @@
             const radius = Math.min(4, width / 2, height / 2);
             const active = row.start <= activeAt && activeAt < row.end;
             ctx.beginPath();
-            ctx.roundRect(x, Math.min(edge, zero), width, height, below ? [0, 0, radius, radius] : [radius, radius, 0, 0]);
+            if (typeof ctx.roundRect === 'function') {
+                ctx.roundRect(x, Math.min(edge, zero), width, height, below ? [0, 0, radius, radius] : [radius, radius, 0, 0]);
+            } else {
+                ctx.rect(x, Math.min(edge, zero), width, height);
+            }
             ctx.globalAlpha = active ? 0.92 : 0.59;
             ctx.fillStyle = tint;
             ctx.fill();
@@ -1636,7 +1656,6 @@
         if (!event.currentTarget.open) journalPage = 0;
         renderJournal();
     });
-    handleMessage(initialState);
     // Measure the stylesheet height once per viewport. Resetting it on every
     // ResizeObserver callback can repeatedly show and hide the scrollbar.
     const naturalHeights = new Map();
@@ -1672,20 +1691,28 @@
             }
         }
     }
+    const themeKey = () => Object.keys(fallbackColors).map(palette).join('|');
+    let chartTheme = themeKey();
     let pending;
     function scheduleDraw() {
-        cancelAnimationFrame(pending);
+        if (pending !== undefined) return;
         pending = requestAnimationFrame(() => {
+            pending = undefined;
             fitCharts();
             const ratio = window.devicePixelRatio || 1;
             const resized = [...document.querySelectorAll('.dashboard canvas')].some(canvas =>
-                canvas.clientWidth > 0 && (canvas.width !== Math.round(canvas.clientWidth * ratio)
+                canvas.clientWidth > 64 && canvas.clientHeight > 43 && (waitingForLayout.has(canvas)
+                    || canvas.width !== Math.round(canvas.clientWidth * ratio)
                     || canvas.height !== Math.round(canvas.clientHeight * ratio)));
-            if (resized) draw();
+            const theme = themeKey();
+            if (resized || theme !== chartTheme) {
+                chartTheme = theme;
+                draw();
+            }
         });
     }
     const layoutObserver = new ResizeObserver(scheduleDraw);
-    document.querySelectorAll('main, .dashboard .panel, header').forEach(element => layoutObserver.observe(element));
+    document.querySelectorAll('main, .dashboard .panel, .dashboard canvas, header').forEach(element => layoutObserver.observe(element));
     let viewportWidth = window.innerWidth;
     let viewportHeight = window.innerHeight;
     window.addEventListener('resize', () => {
@@ -1699,7 +1726,18 @@
         naturalHeights.clear();
         scheduleDraw();
     });
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', scheduleDraw);
+    const themeObserver = new MutationObserver(scheduleDraw);
+    for (const element of [document.documentElement, document.body]) {
+        themeObserver.observe(element, {attributes: true, attributeFilter: ['class', 'style']});
+    }
+    themeObserver.observe(document.head, {childList: true, subtree: true, characterData: true});
+    window.addEventListener('pageshow', scheduleDraw);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) scheduleDraw();
+    });
+    handleMessage(initialState);
+    scheduleDraw();
 </script>
 </body>
 </html>
