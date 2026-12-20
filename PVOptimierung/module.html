@@ -162,6 +162,7 @@
         background: var(--solar); color: var(--card-color, Canvas); font: 700 11px/16px system-ui; text-align: center;
     }
     .journal[open] > summary { border-color: var(--solar); }
+    .journal[open] .journal-unread { display: none; }
     .journal[open] > summary::after { transform: translateY(1px) rotate(225deg); }
     .journal-dropdown {
         position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; z-index: 5;
@@ -1173,7 +1174,12 @@
             journalSeen = new Set(Array.isArray(saved) ? saved : keys);
             journalSeenSaved = Array.isArray(saved) ? JSON.stringify(saved) : undefined;
         }
-        if (state.panel === 'journalPanel' || get('journalPanel').open) visible.forEach(event => journalSeen.add(entryKey(event)));
+        if (get('journalPanel').open) {
+            // Acknowledge the full log, independent of pagination and filters.
+            journalSeen = new Set(keys);
+        } else if (state.panel === 'journalPanel') {
+            visible.forEach(event => journalSeen.add(entryKey(event)));
+        }
         const seen = keys.filter(key => journalSeen.has(key));
         const serialized = JSON.stringify(seen);
         if (serialized !== journalSeenSaved) {
@@ -1574,6 +1580,12 @@
         if (journalPanel.open && !journalPanel.contains(event.target) && !event.target.closest?.('.event-pin')) {
             journalPanel.open = false;
         }
+    });
+    // Also handle mobile WebViews that delay or merge native details events.
+    get('journalSummary').addEventListener('click', () => {
+        requestAnimationFrame(() => {
+            if (journalPanel.open) renderJournal();
+        });
     });
     journalPanel.addEventListener('toggle', event => {
         if (!event.currentTarget.open) journalPage = 0;
