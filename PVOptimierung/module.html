@@ -494,6 +494,19 @@
         {id: 'wallbox', key: 'wallboxControl', action: 'SetWallboxControl', requested: null},
     ];
 
+    // SDK messages contain a full snapshot. Keep unchanged DOM and canvas content intact.
+    const rendered = new Map();
+    function changed(section, ...values) {
+        const signature = JSON.stringify(values);
+        if (rendered.get(section) === signature) return false;
+        rendered.set(section, signature);
+        return true;
+    }
+
+    function setText(node, value) {
+        if (node.textContent !== value) node.textContent = value;
+    }
+
     function handleMessage(message) {
         let next;
         try {
@@ -535,115 +548,139 @@
                 control.requested = null;
                 get(control.id + 'Feedback').textContent = '';
             }
-            updateSwitch(control);
+            if (changed(control.id, state[control.key], control.requested, typeof requestAction)) updateSwitch(control);
         }
-        get('wallboxSwitch').parentElement.hidden = !hasWallbox();
-        get('wallboxFeedback').hidden = !hasWallbox();
-        get('houseLabel').textContent = houseLabel();
+        if (changed('availability', hasWallbox(), houseLabel())) {
+            get('wallboxSwitch').parentElement.hidden = !hasWallbox();
+            get('wallboxFeedback').hidden = !hasWallbox();
+            get('houseLabel').textContent = houseLabel();
+        }
         const candidatePause = state.wallboxPause;
         const pause = state.wallboxControl === true && Number.isFinite(candidatePause?.start) && candidatePause.start > state.now
             ? candidatePause : null;
-        renderWallbox(pause);
+        const day = Number.isFinite(state.now) ? date(state.now) : '';
+        const {powerSamples, socSamples, ...vehicle} = state.wallbox ?? {};
+        if (changed('vehicle', !!state.wallbox, vehicle, pause, state.wallboxStatus, state.currency, state.zone, day)) {
+            renderWallbox(pause);
+        }
         const integration = state.integration;
-        get('integrationPanel').hidden = !integration;
+        if (changed('gridVisible', !!integration)) get('integrationPanel').hidden = !integration;
         if (integration) {
             const net = netGridPower(integration);
-            get('gridPowerLabel').textContent = net < 0 ? 'Netzbezug' : net > 0 ? 'Netzeinspeisung' : 'Netzleistung';
-            get('gridPower').textContent = display(net === null ? null : Math.abs(net) / 1000, 'kW');
-            get('housePower').textContent = display(integration.housePowerKW, 'kW');
-            const purchase = integration.purchase;
-            get('buyTariffItem').hidden = !purchase;
-            get('buyTariffLabel').textContent = purchase ? purchase.period + ' Bezug' : 'Bezugstarif';
-            get('buyTariff').textContent = displayPrice(purchase?.total);
-            const breakdown = get('buyBreakdown');
-            breakdown.hidden = !purchase?.split;
-            breakdown.textContent = purchase?.split ? 'Energie ' + displayPrice(purchase.energy) + ' · Netz ' + displayPrice(purchase.grid) : '';
-            get('integrationStatus').replaceChildren(...integration.status.map(text => {
+            setText(get('gridPowerLabel'), net < 0 ? 'Netzbezug' : net > 0 ? 'Netzeinspeisung' : 'Netzleistung');
+            setText(get('gridPower'), display(net === null ? null : Math.abs(net) / 1000, 'kW'));
+            setText(get('housePower'), display(integration.housePowerKW, 'kW'));
+            if (changed('tariff', integration.purchase, state.currency)) {
+                    const purchase = integration.purchase;
+                    get('buyTariffItem').hidden = !purchase;
+                    get('buyTariffLabel').textContent = purchase ? purchase.period + ' Bezug' : 'Bezugstarif';
+                    get('buyTariff').textContent = displayPrice(purchase?.total);
+                    const breakdown = get('buyBreakdown');
+                    breakdown.hidden = !purchase?.split;
+                    breakdown.textContent = purchase?.split ? 'Energie ' + displayPrice(purchase.energy) + ' · Netz ' + displayPrice(purchase.grid) : '';
+            }
+            if (changed('consumers', integration.status)) {
+                    get('integrationStatus').replaceChildren(...integration.status.map(text => {
+                        const row = document.createElement('li');
+                        row.textContent = text;
+                        return row;
+                    }));
+            }
+        }
+        const batteryHistory = state.batteryHistory;
+        if (changed('battery', !!batteryHistory, batteryHistory?.count, batteryHistory?.power, batteryHistory?.level, batteryHistory?.status)) {
+            get('batteryHistoryPanel').hidden = !batteryHistory;
+            setText(get('batteryHistoryTitle'), batteryHistory?.count > 1 ? 'Speicher gesamt' : 'Speicher');
+            const batteryPower = batteryHistory?.power;
+            const batteryWatts = Number.isFinite(batteryPower) ? Math.round(batteryPower) : null;
+            setText(get('batteryLevel'), display(batteryHistory?.level, '%', 1));
+            setText(get('houseBatteryPowerLabel'), batteryWatts === null || batteryWatts === 0 ? 'Leistung' : batteryWatts > 0 ? 'Lädt' : 'Entlädt');
+            setText(get('houseBatteryPower'), display(batteryWatts === null ? null : Math.abs(batteryWatts) / 1000, 'kW'));
+            if (Number.isFinite(batteryHistory?.level)) get('houseSocMeter').value = batteryHistory.level;
+            get('batteryHistoryStatus').hidden = !batteryHistory?.status;
+            setText(get('batteryHistoryStatus'), batteryHistory?.status || '');
+        }
+        setText(get('power'), display(state.power, 'kW'));
+        const plants = Array.isArray(state.plants) ? state.plants : [];
+        setText(get('powerDetail'), plants.length === 0 ? 'Aktueller Messwert'
+            : Number.isFinite(state.power) ? 'Alle PV-Anlagen' : 'Gesamtleistung nicht verfügbar');
+        if (changed('plants', plants.map(plant => plant.name))) {
+            get('plants').replaceChildren(...plants.map((plant, index) => {
                 const row = document.createElement('li');
-                row.textContent = text;
+                const name = document.createElement('span');
+                const power = document.createElement('output');
+                name.className = 'plant-name';
+                name.style.setProperty('--plant-color', 'var(--' + plantColor(index) + ')');
+                name.textContent = plant.name;
+                row.append(name, power);
                 return row;
             }));
         }
-        const batteryHistory = state.batteryHistory;
-        get('batteryHistoryPanel').hidden = !batteryHistory;
-        get('batteryHistoryTitle').textContent = batteryHistory?.count > 1 ? 'Speicher gesamt' : 'Speicher';
-        const batteryPower = batteryHistory?.power;
-        const batteryWatts = Number.isFinite(batteryPower) ? Math.round(batteryPower) : null;
-        get('batteryLevel').textContent = display(batteryHistory?.level, '%', 1);
-        get('houseBatteryPowerLabel').textContent = batteryWatts === null || batteryWatts === 0 ? 'Leistung' : batteryWatts > 0 ? 'Lädt' : 'Entlädt';
-        get('houseBatteryPower').textContent = display(batteryWatts === null ? null : Math.abs(batteryWatts) / 1000, 'kW');
-        setSocMeter('houseSocMeter', batteryHistory?.level);
-        get('batteryHistoryStatus').hidden = !batteryHistory?.status;
-        get('batteryHistoryStatus').textContent = batteryHistory?.status || '';
-        get('power').textContent = display(state.power, 'kW');
-        const plants = Array.isArray(state.plants) ? state.plants : [];
-        get('powerDetail').textContent = plants.length === 0 ? 'Aktueller Messwert'
-            : Number.isFinite(state.power) ? 'Alle PV-Anlagen' : 'Gesamtleistung nicht verfügbar';
-        get('plants').replaceChildren(...plants.map((plant, index) => {
-            const row = document.createElement('li');
-            const name = document.createElement('span');
-            const power = document.createElement('output');
-            name.className = 'plant-name';
-            name.style.setProperty('--plant-color', 'var(--' + plantColor(index) + ')');
-            name.textContent = plant.name;
-            power.textContent = display(plant.power, 'kW');
-        row.append(name, power);
-            return row;
-        }));
-        get('compensation').textContent = displayPrice(state.compensation, 5);
-        get('market').textContent = 'Spot: ' + display(state.market, 'EUR/MWh', 2)
-            + (state.hknSurcharge > 0 ? ' · HKN +' + displayPrice(state.hknSurcharge, 5) : '');
+        const rows = get('plants').children;
+        plants.forEach((plant, index) => setText(rows[index].lastElementChild, display(plant.power, 'kW')));
+        setText(get('compensation'), displayPrice(state.compensation, 5));
+        setText(get('market'), 'Spot: ' + display(state.market, 'EUR/MWh', 2)
+            + (state.hknSurcharge > 0 ? ' · HKN +' + displayPrice(state.hknSurcharge, 5) : ''));
         const todayProduction = state.measuredSolar?.today;
         const todayYield = todayProduction?.value;
         const startedAt = todayProduction?.startedAt;
-        get('todayYield').textContent = display(todayYield, 'kWh', 1);
-        get('todayYieldDetail').textContent = Number.isFinite(startedAt) ? 'Seit ' + hour(startedAt) + ' Uhr'
-            : !Number.isFinite(todayYield) ? 'Archivdaten fehlen' : todayYield === 0 ? 'Noch keine Produktion' : '';
-        const todayEfficiency = renderDailyForecast('todayForecast', 'todayForecastDetail', state.todayForecast, 0);
-        const tomorrowEfficiency = renderDailyForecast('tomorrow', 'tomorrowForecastDetail', state.tomorrow, 1);
-        const sharedEfficiency = todayEfficiency === tomorrowEfficiency ? todayEfficiency : '';
-        get('sharedForecastEfficiency').textContent = sharedEfficiency;
-        get('sharedForecastEfficiency').hidden = sharedEfficiency === '';
-        if (sharedEfficiency !== '') {
-            get('todayForecastDetail').hidden = true;
-            get('tomorrowForecastDetail').hidden = true;
-        }
-        renderHeaderStatus(pause);
-        renderTest();
-        get('source').textContent = state.forecastLabel || 'Keine Prognosequelle';
-        const groups = state.forecastGroups || [];
-        get('forecastSource').hidden = groups.length > 1;
-        const requests = groups.flatMap(group => group.requests || []);
-        const scheduled = time => date(time) + ' ' + hour(time);
-        get('forecastGroups').hidden = groups.length < 2 && requests.length < 2;
-        get('groupValues').replaceChildren(...groups.map(group => {
-            const row = document.createElement('div');
-            const energy = value => Number.isFinite(value) ? value.toFixed(1).replace('.', ',') + ' kWh' : '—';
-            const correction = group.efficiency != null ? 'Wirkungsgrad ' + group.efficiency.toFixed(3).replace('.', ',')
-                : group.enabled ? 'Faktor ' + group.factor.toFixed(3).replace('.', ',') : 'Korrektur aus';
-            row.textContent = group.name + ' · Heute ' + energy(group.today) + ' · Morgen ' + energy(group.tomorrow)
-                + ' · ' + correction + ' · ' + group.days + ' Vergleichstage';
-            for (const request of group.requests || []) {
-                const line = document.createElement('div');
-                line.textContent = request.provider + ' · ' + (Number.isFinite(request.time)
-                    ? 'Nächster Abruf ' + scheduled(request.time) : 'Kein Abruf geplant');
-                row.append(line);
+        setText(get('todayYield'), display(todayYield, 'kWh', 1));
+        setText(get('todayYieldDetail'), Number.isFinite(startedAt) ? 'Seit ' + hour(startedAt) + ' Uhr'
+            : !Number.isFinite(todayYield) ? 'Archivdaten fehlen' : todayYield === 0 ? 'Noch keine Produktion' : '');
+        if (changed('dailyValues', state.todayForecast, state.tomorrow, state.forecastEfficiency, state.forecastChart?.rows)) {
+            const todayEfficiency = renderDailyForecast('todayForecast', 'todayForecastDetail', state.todayForecast, 0);
+            const tomorrowEfficiency = renderDailyForecast('tomorrow', 'tomorrowForecastDetail', state.tomorrow, 1);
+            const sharedEfficiency = todayEfficiency === tomorrowEfficiency ? todayEfficiency : '';
+            get('sharedForecastEfficiency').textContent = sharedEfficiency;
+            get('sharedForecastEfficiency').hidden = sharedEfficiency === '';
+            if (sharedEfficiency !== '') {
+                get('todayForecastDetail').hidden = true;
+                get('tomorrowForecastDetail').hidden = true;
             }
-            return row;
-        }));
-        const nextForecast = get('nextForecast');
-        nextForecast.hidden = !Number.isFinite(state.nextForecast);
-        const providers = new Set(requests.filter(request => Number.isFinite(request.time)
-            && Math.floor(request.time / 60) === Math.floor(state.nextForecast / 60)).map(request => request.provider));
-        nextForecast.textContent = nextForecast.hidden ? '' : ['Nächster Abruf', [...providers].join(' + '),
-            scheduled(state.nextForecast)].filter(Boolean).join(' ');
-        updateForecastControls();
-        for (const id of ['marketError', 'forecastError']) {
-            get(id).textContent = state[id] || '';
-            get(id).hidden = !state[id];
         }
-        if (!state.panel) renderJournal();
-        draw();
+        if (changed('header', state.status, state.feedInActive, state.pvCurtailmentUntil, state.pvCurtailmentUntil > state.now,
+            hasWallbox(), state.wallboxControl, state.wallboxStatus, pause, state.zone, day)) renderHeaderStatus(pause);
+        if (changed('test', state.feedInTest, state.zone) || testPending || !get('testPanel').hidden) renderTest();
+        if (changed('providers', state.forecastLabel, state.forecastGroups, state.nextForecast, state.zone)) {
+            get('source').textContent = state.forecastLabel || 'Keine Prognosequelle';
+            const groups = state.forecastGroups || [];
+            get('forecastSource').hidden = groups.length > 1;
+            const requests = groups.flatMap(group => group.requests || []);
+            const scheduled = time => date(time) + ' ' + hour(time);
+            get('forecastGroups').hidden = groups.length < 2 && requests.length < 2;
+            get('groupValues').replaceChildren(...groups.map(group => {
+                const row = document.createElement('div');
+                const energy = value => Number.isFinite(value) ? value.toFixed(1).replace('.', ',') + ' kWh' : '—';
+                const correction = group.efficiency != null ? 'Wirkungsgrad ' + group.efficiency.toFixed(3).replace('.', ',')
+                    : group.enabled ? 'Faktor ' + group.factor.toFixed(3).replace('.', ',') : 'Korrektur aus';
+                row.textContent = group.name + ' · Heute ' + energy(group.today) + ' · Morgen ' + energy(group.tomorrow)
+                    + ' · ' + correction + ' · ' + group.days + ' Vergleichstage';
+                for (const request of group.requests || []) {
+                    const line = document.createElement('div');
+                    line.textContent = request.provider + ' · ' + (Number.isFinite(request.time)
+                        ? 'Nächster Abruf ' + scheduled(request.time) : 'Kein Abruf geplant');
+                    row.append(line);
+                }
+                return row;
+            }));
+            const nextForecast = get('nextForecast');
+            nextForecast.hidden = !Number.isFinite(state.nextForecast);
+            const providers = new Set(requests.filter(request => Number.isFinite(request.time)
+                && Math.floor(request.time / 60) === Math.floor(state.nextForecast / 60)).map(request => request.provider));
+            nextForecast.textContent = nextForecast.hidden ? '' : ['Nächster Abruf', [...providers].join(' + '),
+                scheduled(state.nextForecast)].filter(Boolean).join(' ');
+        }
+        if (changed('forecastControls', totalForecast(), !!state.measuredSolar, !!Object.keys(state.measuredSolar?.hours || {}).length)) {
+            updateForecastControls();
+        }
+        if (changed('errors', state.marketError, state.forecastError)) {
+            for (const id of ['marketError', 'forecastError']) {
+                get(id).textContent = state[id] || '';
+                get(id).hidden = !state[id];
+            }
+        }
+        if (!state.panel && changed('journal', state.controlJournal, state.zone, day)) renderJournal();
+        draw(false);
         if (state.panel && get(state.panel)?.hidden) {
             const message = get('panelMessage');
             message.textContent = state.panel === 'wallboxPanel' && state.hasWallbox
@@ -692,7 +729,8 @@
             clearTimeout(testTimeout);
             testPending = null;
         }
-        get('testToggle').textContent = running ? 'Einspeisetest · ' + display(test.limit, 'W') : 'Einspeisetest';
+        setText(get('testToggle'), running ? 'Einspeisetest · ' + display(test.limit, 'W') : 'Einspeisetest');
+        if (get('testPanel').hidden) return;
         get('testTime').textContent = running ? 'Aktiv bis ' + testClock(test.until)
             : test.ended ? 'Beendet ' + date(test.ended) + ' ' + testClock(test.ended) : '';
         get('testWatts').textContent = testWatts();
@@ -827,18 +865,18 @@
 
         const vehicleState = wallbox.plugged === false ? 'Kein Fahrzeug angeschlossen'
             : wallbox.vehicle || (wallbox.plugged ? 'Fahrzeug angeschlossen' : '');
-        get('vehicleState').textContent = vehicleState;
+        setText(get('vehicleState'), vehicleState);
         const learning = get('vehicleLearning');
         learning.hidden = !wallbox.learningStatus;
-        learning.textContent = wallbox.learningStatus || '';
-        get('vehicleSoc').textContent = display(wallbox.soc, '%', 1);
-        get('vehiclePower').textContent = display(Number.isFinite(wallbox.power) ? wallbox.power / 1000 : null, 'kW');
+        setText(learning, wallbox.learningStatus || '');
+        setText(get('vehicleSoc'), display(wallbox.soc, '%', 1));
+        setText(get('vehiclePower'), display(Number.isFinite(wallbox.power) ? wallbox.power / 1000 : null, 'kW'));
         get('vehicleRemaining').hidden = !Number.isFinite(wallbox.energyToFull);
-        get('vehicleEnergyNeeded').textContent = display(wallbox.energyToFull, 'kWh', 1);
+        setText(get('vehicleEnergyNeeded'), display(wallbox.energyToFull, 'kWh', 1));
         setSocMeter('vehicleSocMeter', wallbox.soc);
         const estimates = wallbox.estimates ?? [];
         get('vehicleFullCharge').hidden = !Number.isFinite(wallbox.estimatedCapacity);
-        get('vehicleFullChargeEnergy').textContent = display(wallbox.estimatedCapacity, 'kWh', 1);
+        setText(get('vehicleFullChargeEnergy'), display(wallbox.estimatedCapacity, 'kWh', 1));
         get('vehicleEstimateConfidence').hidden = !wallbox.estimateProvisional;
 
         const target = wallbox.target ?? 100;
@@ -851,23 +889,25 @@
             get('goalInput').value = Math.round(target);
         }
         const source = wallbox.override ? 'manuell' : wallbox.learnedTarget ? 'gelernt' : 'Standard';
-        get('chargeGoalLabel').textContent = 'Ladeziel ' + display(target, '%', 1) + ' · ' + source;
-        get('remainingLabel').textContent = 'Bis ' + display(target, '%', 1) + ' geschätzt';
+        setText(get('chargeGoalLabel'), 'Ladeziel ' + display(target, '%', 1) + ' · ' + source);
+        setText(get('remainingLabel'), 'Bis ' + display(target, '%', 1) + ' geschätzt');
         const full = wallbox.soc >= target;
         const reservation = wallbox.reservation;
         const windows = full || pause ? [] : (wallbox.windows ?? []);
         get('vehicleWindowsPanel').hidden = windows.length === 0;
-        get('vehicleWindows').replaceChildren(...windows.slice(0, 3).map(window => {
-            const row = document.createElement('li');
-            const when = document.createElement('strong');
-            const cost = document.createElement('span');
-            when.textContent = intervalLabel(window);
-            cost.className = 'detail';
-            cost.textContent = displayPrice(window.value) + ' Tiefstwert' + (Number.isFinite(window.solar)
-                ? ' · PV-Prognose ' + display(window.solar, 'kWh', 1) : '');
-            row.append(when, cost);
-            return row;
-        }));
+        if (changed('windows', windows, state.currency, state.zone)) {
+            get('vehicleWindows').replaceChildren(...windows.slice(0, 3).map(window => {
+                const row = document.createElement('li');
+                const when = document.createElement('strong');
+                const cost = document.createElement('span');
+                when.textContent = intervalLabel(window);
+                cost.className = 'detail';
+                cost.textContent = displayPrice(window.value) + ' Tiefstwert' + (Number.isFinite(window.solar)
+                    ? ' · PV-Prognose ' + display(window.solar, 'kWh', 1) : '');
+                row.append(when, cost);
+                return row;
+            }));
+        }
         let plan = state.wallboxStatus || (wallbox.pricesAvailable ? 'Energie Manager übernimmt' : 'Einspeisevorschau fehlt');
         let details = '';
         if (full) {
@@ -884,8 +924,8 @@
             details = state.wallboxStatus || '';
             plan = 'Lädt über Energie Manager';
         }
-        get('vehiclePlan').textContent = plan;
-        get('vehiclePlanDetails').textContent = details;
+        setText(get('vehiclePlan'), plan);
+        setText(get('vehiclePlanDetails'), details);
         get('vehiclePlanDetails').hidden = details === '';
 
         const profiles = JSON.stringify(estimates.map(({active, fullChargeKWh, sessions, target}) =>
@@ -1422,11 +1462,12 @@
         };
     }
 
-    function draw() {
+    function draw(force = true) {
         const now = state.now || Date.now() / 1000;
-        if (state.wallbox) {
+        const minute = Math.floor(now / 60);
+        const key = vehicleGraphSoc ? 'socSamples' : 'powerSamples';
+        if ((changed('vehicleChart', minute, state.zone, !!state.wallbox, key, state.wallbox?.[key]) || force) && state.wallbox) {
             const from = now - 6 * 3600;
-            const key = vehicleGraphSoc ? 'socSamples' : 'powerSamples';
             const points = (state.wallbox[key] ?? []).filter(point => point.time >= from && point.time <= now);
             const history = view('vehicleHistory', points.length > 0);
             if (history) {
@@ -1435,7 +1476,8 @@
                 measured(history.ctx, points, chart, vehicleGraphSoc ? 'solar' : 'price', 300);
             }
         }
-        if (state.integration) {
+        if ((changed('gridChart', minute, state.zone, !!state.integration, state.integration?.samples,
+            state.integration && netGridPower(state.integration)) || force) && state.integration) {
             const gridFrom = now - 6 * 3600;
             const points = (state.integration.samples || []).filter(point => point.time >= gridFrom && point.time <= now);
             const net = netGridPower(state.integration);
@@ -1457,7 +1499,7 @@
         }
 
         const battery = state.batteryHistory;
-        if (battery) {
+        if ((changed('batteryChart', minute, state.zone, !!battery, battery?.samples, Number.isFinite(battery?.level)) || force) && battery) {
             const from = now - 6 * 3600;
             const points = (battery.samples ?? []).filter(point => point.time >= from && point.time <= now);
             const history = view('houseBattery', points.length > 0);
@@ -1467,9 +1509,12 @@
                 measured(history.ctx, points, chart, 'solar', 600);
             }
         }
-        drawForecast();
-        drawPVPower();
+        const solar = state.measuredSolar;
+        if (changed('forecastChart', minute, state.zone, totalForecast(), solar?.today, solar?.hours, !!solar) || force) drawForecast();
+        if (changed('pvChart', state.zone, solar?.daylight, solar?.today?.start, solar?.today?.end, solar?.power,
+            now < solar?.daylight?.start, !!state.plants?.length, Number.isFinite(state.power)) || force) drawPVPower();
 
+        if (!changed('priceChart', minute, state.zone, state.currency, state.prices, state.priceChartEnd, state.controlJournal) && !force) return;
         const earliest = now - 2 * 3600;
         const latest = state.priceChartEnd ?? Infinity;
         const rows = (state.prices || [])
