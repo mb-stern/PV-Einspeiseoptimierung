@@ -6,6 +6,8 @@
 <style>
     :root {
         color-scheme: light dark;
+        /* Keep the text width constant when expanding details adds a scrollbar. */
+        scrollbar-gutter: stable;
         font: 14px system-ui, sans-serif;
         --ink: var(--content-color, CanvasText);
         --surface: color-mix(in srgb, var(--ink) 4%, transparent);
@@ -137,6 +139,15 @@
     .charging-windows { list-style: none; margin: 3px 0 0; padding: 0; }
     .charging-windows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 5px 0; }
     .vehicle-estimates { margin-top: 8px; }
+    .vehicle-estimates li {
+        display: grid;
+        grid-template-columns: minmax(0, 8em) minmax(0, 1fr);
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 480px) {
+        .vehicle-estimates li { grid-template-columns: minmax(0, 1fr); }
+    }
     #forecastGroups summary, .vehicle-estimates summary, .charging-plan summary { cursor: pointer; }
     .price-plot { position: relative; }
     .event-pins { position: absolute; inset: 0; pointer-events: none; }
@@ -886,8 +897,9 @@
             const name = document.createElement('strong');
             const energy = document.createElement('span');
             name.textContent = estimate.active ? 'Aktuell erkannt' : 'Ladeprofil';
+            energy.title = 'Geschätzte Ladeenergie für 100 Prozentpunkte';
             energy.textContent = Number.isFinite(estimate.fullChargeKWh)
-                ? 'ca. ' + display(estimate.fullChargeKWh, 'kWh', 1) + ' für 100 Prozentpunkte · '
+                ? 'ca. ' + display(estimate.fullChargeKWh, 'kWh', 1) + ' · '
                     + (estimate.sessions === 1 ? '1 Ladevorgang' : estimate.sessions + ' Ladevorgänge')
                     + (estimate.target ? ' · Ziel ' + display(estimate.target, '%', 1) : '')
                 : 'Schätzung wartet auf Lade- und SoC-Messwerte';
@@ -1617,7 +1629,15 @@
     }
     const layoutObserver = new ResizeObserver(scheduleDraw);
     document.querySelectorAll('main, .dashboard .panel, header').forEach(element => layoutObserver.observe(element));
+    let viewportWidth = window.innerWidth;
+    let viewportHeight = window.innerHeight;
     window.addEventListener('resize', () => {
+        if (viewportWidth === window.innerWidth && viewportHeight === window.innerHeight) {
+            scheduleDraw();
+            return;
+        }
+        viewportWidth = window.innerWidth;
+        viewportHeight = window.innerHeight;
         for (const graph of naturalHeights.keys()) graph.style.removeProperty('height');
         naturalHeights.clear();
         scheduleDraw();
