@@ -344,6 +344,28 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             }
         }
         // The wallbox instructions already appear beside the Energy Manager selection.
+        $groups = [];
+        foreach ($this->forecastSources(new DateTimeZone(date_default_timezone_get())) as $source) {
+            $groups[$source['group']][] = $source['label'];
+        }
+        ksort($groups);
+        foreach ($form['elements'] as &$section) {
+            if (($section['name'] ?? '') !== 'SolarSection' || !$groups) {
+                continue;
+            }
+            $buttons = [];
+            foreach ($groups as $group => $labels) {
+                $name = 'Gruppe ' . $group . ' · ' . implode(' + ', $labels);
+                $buttons[] = [
+                    'type' => 'Button', 'caption' => $name,
+                    'confirm' => $name . ' neu lernen? Der Faktor wird auf 1,000 gesetzt. Nur neue Prognosen zählen. Archivmesswerte bleiben erhalten.',
+                    'onClick' => 'echo PVOPT_ResetForecastGroup($id, ' . $group . ');', 'link' => false,
+                ];
+            }
+            $section['items'][] = ['type' => 'ExpansionPanel', 'caption' => 'Prognosekorrektur zurücksetzen',
+                'expanded' => false, 'items' => $buttons];
+        }
+        unset($section);
         $issues = array_diff($this->configurationIssues($energy, $exchange), [$pauseHint]);
         if ($issues !== []) {
             $hints = [['type' => 'Label', 'caption' => 'Hinweise zur gespeicherten Konfiguration']];
@@ -1006,17 +1028,34 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
 
     public function ResetForecastCalibration(): void
     {
+        $this->ResetForecastGroup(1);
+    }
+
+    public function ResetForecastGroup(int $group): string
+    {
         $lock = $this->updateLock();
         if (!IPS_SemaphoreEnter($lock, 5000)) {
             throw new RuntimeException('Eine Aktualisierung läuft. Den Faktor danach erneut zurücksetzen.');
         }
         try {
-            $current = $this->storedForecastCalibration();
-            $this->saveForecastCalibration(array_intersect_key($current, ['review' => true]));
+            $sources = $this->forecastSources(new DateTimeZone(date_default_timezone_get()));
+            if (!in_array($group, array_column($sources, 'group'), true)) {
+                return 'Die gewählte Prognosegruppe ist nicht aktiv.';
+            }
+            $state = json_decode($this->ReadAttributeString('State'), true, 512, JSON_THROW_ON_ERROR);
+            if ($group === 1) {
+                unset($state['forecastJournal'], $state['forecastPush']);
+            } else {
+                unset($state['groupJournals'][$group], $state['groupTracking'][$group]['forecastPush']);
+            }
+            $state['forecastResetAt'][$group] = time();
+            $this->WriteAttributeString('State', json_encode($state, JSON_THROW_ON_ERROR));
+            $this->saveForecastCalibration([], $group);
         } finally {
             IPS_SemaphoreLeave($lock);
         }
         $this->SetTimerInterval('Update', 250);
+        return 'Gruppe ' . $group . ' zurückgesetzt. Die Korrektur beginnt nach drei neuen Vergleichstagen.';
     }
 
     public function TestSolarForecasts(): string
@@ -1859,7 +1898,13 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
         $daysJournal ??= [];
         $calibrationContext = $this->forecastCalibrationContext($meters, $today->getTimezone(), $state, $group);
         $calibrationKey = $calibrationContext['key'];
-        if ($tomorrow !== null) {
+        // Old forecasts remain visible but must never seed a new learning period.
+        $reset = $state['forecastResetAt'][$group] ?? null;
+        if ($reset !== null && !array_filter($sources, static fn(array $source): bool =>
+            ($state['forecastSources'][$source['key']]['updated'] ?? 0) <= $reset)) {
+            unset($state['forecastResetAt'][$group]);
+        }
+        if ($tomorrow !== null && !isset($state['forecastResetAt'][$group])) {
             $date = $today->modify('+1 day')->format('Y-m-d');
             $efficiency = $mixedForecast[1]['efficiency'] ?? null;
             $base = $forecast['meteoblueBase'];
