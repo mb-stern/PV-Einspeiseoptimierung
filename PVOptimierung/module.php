@@ -1882,6 +1882,27 @@ class PVEinspeiseoptimierung extends IPSModuleStrict
             $mixedForecast = $this->correctForecast($mixedForecast, $correction, $forecast['adjustableDays']);
             $hourlyForecast = $this->correctForecast($hourlyForecast, $correction, $forecast['adjustableHours']);
         }
+        // At the day boundary the cached Meteoblue response still uses the
+        // previous efficiency. Scale only the view, never the cache or journal.
+        if ($forecast['directCorrection'] && $forecast['meteoblueUsed'] !== null) {
+            $base = $forecast['meteoblueBase'];
+            $target = $forecast['calibrationEnabled']
+                ? $this->meteoblueCalibration($calibration, $calibrationKey, $base) : null;
+            $efficiency = $target['efficiency'] ?? $base;
+            $cached = $forecast['meteoblueUsed'];
+            foreach ($mixedForecast as $index => $row) {
+                $used = $row['efficiency'] ?? $cached;
+                if ($row['value'] !== null && $used > 0 && $used != $efficiency) {
+                    $mixedForecast[$index]['value'] *= $efficiency / $used;
+                    $mixedForecast[$index]['efficiency'] = $efficiency;
+                }
+            }
+            if ($cached > 0 && $cached != $efficiency) {
+                $hourlyForecast = $this->correctForecast($hourlyForecast, $efficiency / $cached);
+            }
+            $forecast['meteoblueUsed'] = $efficiency;
+            $forecast['meteoblueCalibration'] = $target;
+        }
         $requestCalibration = $forecast['meteoblueCalibration'];
         $appliedCalibration = $requestCalibration === null ? null : [
             'percent' => round(($requestCalibration['ratio'] - 1) * 100, 1),
